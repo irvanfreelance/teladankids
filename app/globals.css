@@ -1,26 +1,55 @@
 @import "tailwindcss";
 
+/* Token tema: nilai dihitung dari store_settings (lib/theme.ts) dan dipasang di <html>. */
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --primary: #3fb8b0;
+  --on-primary: #ffffff;
+  --secondary: #f57f35;
+  --on-secondary: #ffffff;
+  --radius: 16px;
+  --header-bg: #3fb8b0;
+  --on-header: #ffffff;
+  --background: #f7f7f8;
+  --foreground: #1f2937;
 }
 
 @theme inline {
+  --color-primary: var(--primary);
+  --color-on-primary: var(--on-primary);
+  --color-secondary: var(--secondary);
+  --color-on-secondary: var(--on-secondary);
+  --color-header: var(--header-bg);
+  --color-on-header: var(--on-header);
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+  --color-primary-soft: color-mix(in srgb, var(--primary) 13%, white);
+  --color-secondary-soft: color-mix(in srgb, var(--secondary) 13%, white);
+  --radius-theme: var(--radius);
+  --radius-theme-sm: calc(var(--radius) * 0.6);
+  --font-sans: var(--font-source), "Source Sans 3", ui-sans-serif, system-ui, sans-serif;
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-sans);
+  -webkit-tap-highlight-color: transparent;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  scrollbar-width: none;
+}
+
+@keyframes rise {
+  from { transform: translateY(24px); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+.rise { animation: rise 0.2s ease; }
+
+:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
 }

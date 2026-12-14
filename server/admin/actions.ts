@@ -1,0 +1,315 @@
+"use server";
+
+import { revalidatePath, revalidateTag } from "next/cache";
+import { redirect } from "next/navigation";
+import { requireAdmin } from "@/server/auth";
+import { invalidate, CACHE_KEYS } from "@/server/integrations/redis";
+import { sanitizeRich } from "@/lib/html";
+import { addImage, closePoNow, deleteImage, insertProduct, saveVariants, softDeleteProduct, updateProduct, type ProductInput, type VariantInput } from "@/server/queries/catalog-admin";
+import { adjustStock } from "@/server/queries/inventory";
+import { tx } from "@/server/db/client";
+import { adminTransition, saveWaybill } from "@/server/services/order.service";
+import { markPoPacking } from "@/server/queries/orders";
+import { createVoucher, softDeleteVoucher, updateVoucher, type VoucherInput } from "@/server/queries/vouchers";
+import { createBanner, deleteBanner, updateBanner, type BannerInput } from "@/server/queries/banners";
+import { markTransferred } from "@/server/queries/refunds";
+import { setAffiliateStatus, updateAffiliateSlug } from "@/server/queries/affiliates";
+import { markPayout, upsertGlobalRule } from "@/server/queries/commissions";
+import { createMaterial } from "@/server/queries/materials";
+import { updateSettings, type SettingsPatch } from "@/server/queries/settings";
+import { deleteInstruction, insertInstruction, updatePaymentMethod } from "@/server/queries/payment-methods";
+import { updateTemplate } from "@/server/queries/notifications";
+import { VIBES, type Vibe } from "@/lib/theme";
+import type { OrderStatus } from "@/lib/status";
+import { normalizeRefSlug } from "@/lib/slug";
+
+async function adminId() {
+  const session = await requireAdmin();
+  if (!session?.adminId) redirect("/admin/masuk");
+  return session.adminId;
+}
+
+async function dropShopCache(extra: string[] = []) {
+  await invalidate(CACHE_KEYS.products, ...extra);
+  revalidateTag("settings", "max");
+  revalidatePath("/", "layout");
+}
+
+function productFrom(form: FormData): ProductInput {
+  const saleType = form.get("saleType") === "preorder" ? "preorder" : "ready";
+  const close = String(form.get("poClose") || "");
+  return {
+    categoryId: Number(form.get("categoryId")),
+    name: String(form.get("name")),
+    slug: String(form.get("slug")),
+    shortDescription: String(form.get("short") || "") || null,
+    descriptionHtml: sanitizeRich(String(form.get("html") || "")),
+    basePrice: Number(form.get("price")),
+    comparePrice: form.get("compare") ? Number(form.get("compare")) : null,
+    weightGram: Number(form.get("weight") || 200),
+    status: String(form.get("status") || "draft"),
+    isFeatured: form.get("featured") === "on",
+    saleType,
+    poCloseAt: saleType === "preorder" && close ? `${close}T16:59:00.000Z` : null,
+    poEstShipDate: saleType === "preorder" ? String(form.get("poShip") || "") || null : null,
+    poProductionDays: form.get("poDays") ? Number(form.get("poDays")) : null,
+    poQuota: form.get("poQuota") ? Number(form.get("poQuota")) : null,
+  };
+}
+
+function variantsFrom(form: FormData): VariantInput[] {
+  const sku = form.getAll("sku").map(String);
+  return sku.map((code, i) => ({
+    id: Number(form.getAll("variantId")[i] || 0) || undefined,
+    sku: code,
+    color: String(form.getAll("color")[i] || ""),
+    size: String(form.getAll("size")[i] || ""),
+    priceOverride: form.getAll("priceOverride")[i] ? Number(form.getAll("priceOverride")[i]) : null,
+    weightGram: null,
+    stockOnHand: Number(form.getAll("stock")[i] || 0),
+  })).filter((v) => v.sku && v.color && v.size);
+}
+
+export async function saveProduct(form: FormData) {
+  await adminId();
+  const input = productFrom(form);
+  const variants = variantsFrom(form);
+  const id = Number(form.get("id") || 0);
+  const productId = await tx(async (t) => {
+    const pid = id ? (await updateProduct(id, input, t), id) : await insertProduct(input, t);
+    if (variants.length) await saveVariants(pid, variants, input.saleType, t);
+    const url = String(form.get("imageUrl") || "");
+    if (url) await addImage(pid, url, input.name, t);
+    return pid;
+  });
+  await dropShopCache([CACHE_KEYS.shippingCost]);
+  redirect(`/admin/produk/${productId}`);
+}
+
+export async function removeProduct(form: FormData) {
+  await adminId();
+  await softDeleteProduct(Number(form.get("id")));
+  await dropShopCache();
+  redirect("/admin/produk");
+}
+
+export async function removeImage(form: FormData) {
+  await adminId();
+  await deleteImage(Number(form.get("imageId")), Number(form.get("id")));
+  await dropShopCache();
+}
+
+export async function closePo(form: FormData) {
+  await adminId();
+  await closePoNow(Number(form.get("id")));
+  await dropShopCache();
+}
+
+export async function adjustVariantStock(form: FormData) {
+  const id = await adminId();
+  const ok = await adjustStock(Number(form.get("variantId")), Number(form.get("stock")), id, String(form.get("note") || "Penyesuaian admin"));
+  if (!ok) throw new Error("Stok tidak boleh di bawah jumlah yang sudah dipesan");
+  await dropShopCache();
+}
+
+export async function startProduction(form: FormData) {
+  const id = await adminId();
+  await tx(async (t) => { await markPoPacking(Number(form.get("id")), id, t); });
+}
+
+export async function changeOrder(form: FormData) {
+  const id = await adminId();
+  await adminTransition(String(form.get("order")), String(form.get("to")) as OrderStatus, id, String(form.get("note") || ""));
+  revalidatePath("/admin/pesanan");
+}
+
+export async function saveResi(form: FormData) {
+  const id = await adminId();
+  await saveWaybill(String(form.get("order")), String(form.get("waybill")), id);
+  revalidatePath("/admin/pesanan");
+}
+
+function voucherFrom(form: FormData): VoucherInput {
+  return {
+    code: String(form.get("code")),
+    name: String(form.get("name")),
+    description: String(form.get("description") || "") || null,
+    discountType: String(form.get("type")) as VoucherInput["discountType"],
+    discountValue: Number(form.get("value")),
+    maxDiscount: form.get("max") ? Number(form.get("max")) : null,
+    minPurchase: Number(form.get("min") || 0),
+    quotaTotal: form.get("quota") ? Number(form.get("quota")) : null,
+    perCustomerLimit: Number(form.get("limit") || 1),
+    startsAt: null,
+    endsAt: null,
+    isPublic: form.get("public") === "on",
+    isActive: form.get("active") === "on",
+  };
+}
+
+export async function saveVoucher(form: FormData) {
+  await adminId();
+  const id = Number(form.get("id") || 0);
+  const input = voucherFrom(form);
+  if (id) await updateVoucher(id, input);
+  else await createVoucher(input);
+  await dropShopCache();
+  redirect("/admin/voucher");
+}
+
+export async function disableVoucher(form: FormData) {
+  await adminId();
+  await softDeleteVoucher(Number(form.get("id")));
+  await dropShopCache();
+}
+
+function bannerFrom(form: FormData): BannerInput {
+  return {
+    title: String(form.get("title")),
+    subtitle: String(form.get("subtitle") || "") || null,
+    imageUrl: String(form.get("image")),
+    mobileImageUrl: null,
+    linkUrl: String(form.get("link") || "") || null,
+    placement: "home_hero",
+    sortOrder: Number(form.get("sort") || 0),
+    isActive: form.get("active") === "on",
+    startsAt: null,
+    endsAt: null,
+  };
+}
+
+export async function saveBanner(form: FormData) {
+  await adminId();
+  const id = Number(form.get("id") || 0);
+  const input = bannerFrom(form);
+  if (id) await updateBanner(id, input);
+  else await createBanner(input);
+  await dropShopCache();
+  redirect("/admin/banner");
+}
+
+export async function removeBanner(form: FormData) {
+  await adminId();
+  await deleteBanner(Number(form.get("id")));
+  await dropShopCache();
+}
+
+export async function transferRefund(form: FormData) {
+  const id = await adminId();
+  await markTransferred(Number(form.get("id")), id, String(form.get("ref") || "") || null);
+  revalidatePath("/admin/refund");
+}
+
+export async function setAffiliate(form: FormData) {
+  await adminId();
+  const status = String(form.get("status")) as "active" | "suspended" | "pending";
+  await setAffiliateStatus(Number(form.get("id")), status);
+  const slug = normalizeRefSlug(String(form.get("slug") || ""));
+  if (slug) await updateAffiliateSlug(Number(form.get("id")), slug);
+  revalidatePath("/admin/afiliasi");
+}
+
+export async function decidePayout(form: FormData) {
+  const id = await adminId();
+  await markPayout(Number(form.get("id")), String(form.get("status")) as "paid" | "rejected", id, String(form.get("ref") || "") || null);
+}
+
+export async function saveCommissionRule(form: FormData) {
+  const id = await adminId();
+  const type = form.get("type") === "fixed" ? "fixed" : "percent";
+  await upsertGlobalRule({
+    type,
+    percent: type === "percent" ? Number(form.get("percent")) : null,
+    fixed: type === "fixed" ? Number(form.get("fixed")) : null,
+    adminId: id,
+  });
+}
+
+export async function saveMaterial(form: FormData) {
+  await adminId();
+  await createMaterial({
+    title: String(form.get("title")),
+    fileUrl: String(form.get("url")),
+    captionHtml: sanitizeRich(String(form.get("caption") || "")),
+    productId: form.get("productId") ? Number(form.get("productId")) : null,
+  });
+  revalidatePath("/admin/materi");
+}
+
+export async function saveStore(form: FormData) {
+  await adminId();
+  const vibe = String(form.get("vibe")) as Vibe;
+  const preset = VIBES[vibe] ? vibe : "Ceria";
+  const patch: SettingsPatch = {
+    storeName: String(form.get("name")),
+    tagline: String(form.get("tagline") || "") || null,
+    logoUrl: String(form.get("logo") || "") || null,
+    faviconUrl: String(form.get("favicon") || "") || null,
+    primaryColor: String(form.get("primary")),
+    secondaryColor: String(form.get("secondary")),
+    vibePreset: preset,
+    borderRadiusPx: VIBES[preset].radius,
+    headerStyle: VIBES[preset].header,
+    whatsappNumber: String(form.get("wa") || "") || null,
+    contactEmail: String(form.get("email") || "") || null,
+    instagramUrl: String(form.get("ig") || "") || null,
+    originShippingAreaId: form.get("origin") ? Number(form.get("origin")) : null,
+    originAddressLine: String(form.get("originAddress") || "") || null,
+    originContactName: String(form.get("originName") || "") || null,
+    originContactPhone: String(form.get("originPhone") || "") || null,
+    enabledCouriers: form.getAll("courier").map(String).join(",") || "jne",
+    freeShippingThreshold: form.get("freeShip") ? Number(form.get("freeShip")) : null,
+    orderExpiryMinutes: Number(form.get("expiry") || 60),
+    affiliateEnabled: form.get("aff") === "on",
+    affiliateCookieDays: Number(form.get("cookieDays") || 30),
+    affiliateHoldDays: Number(form.get("holdDays") || 2),
+    affiliateMinPayout: Number(form.get("minPayout") || 20000),
+  };
+  await updateSettings(patch);
+  await dropShopCache([CACHE_KEYS.payment, CACHE_KEYS.shippingCost]);
+  revalidatePath("/admin/pengaturan");
+}
+
+async function dropPaymentCache() {
+  await invalidate(CACHE_KEYS.payment);
+}
+
+export async function savePaymentMethod(form: FormData) {
+  await adminId();
+  await updatePaymentMethod({
+    id: Number(form.get("id")),
+    name: String(form.get("name")),
+    logoUrl: String(form.get("logo") || "") || null,
+    adminFeeFlat: Number(form.get("feeFlat") || 0),
+    adminFeePct: Number(form.get("feePct") || 0),
+    isActive: form.get("active") === "on",
+    sortOrder: Number(form.get("sort") || 0),
+  });
+  await dropPaymentCache();
+  revalidatePath("/admin/pembayaran");
+}
+
+export async function saveInstruction(form: FormData) {
+  await adminId();
+  await insertInstruction({
+    methodId: Number(form.get("methodId")),
+    title: String(form.get("title")),
+    content: sanitizeRich(String(form.get("content") || "")),
+    sortOrder: Number(form.get("sort") || 0),
+  });
+  await dropPaymentCache();
+  revalidatePath("/admin/pembayaran");
+}
+
+export async function removeInstruction(form: FormData) {
+  await adminId();
+  await deleteInstruction(Number(form.get("id")));
+  await dropPaymentCache();
+  revalidatePath("/admin/pembayaran");
+}
+
+export async function saveNoticeTemplate(form: FormData) {
+  await adminId();
+  await updateTemplate(Number(form.get("id")), String(form.get("message")), form.get("active") === "on");
+  revalidatePath("/admin/notifikasi");
+}
