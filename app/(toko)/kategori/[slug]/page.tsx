@@ -10,8 +10,8 @@ export default async function CategoryPage({ params }: { params: Promise<{ slug:
   const data = await getProductList({ categorySlug: slug, sort: "newest", limit: 40 });
   return (
     <div>
-      <h1 className="mb-4 text-xl font-extrabold">{category.name}</h1>
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+      <h1 className="px-3 pt-3 text-base font-extrabold">{category.name}</h1>
+      <div className="grid grid-cols-2 gap-2 p-2">
         {data.items.map((p) => <ProductCardView key={p.id} p={p} />)}
       </div>
     </div>

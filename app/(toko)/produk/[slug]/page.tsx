@@ -1,11 +1,14 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { SafeImg } from "@/components/ui/safe-img";
+import { ProductGallery } from "@/components/shop/product-gallery";
 import { BuyBox } from "@/components/shop/buy-box";
 import { ProductCardView } from "@/components/shop/product-card";
 import { sanitizeRich } from "@/lib/html";
 import { fmtDateOnly, fmtDateTime } from "@/lib/format";
 import { getProduct, getRelated, getReviews } from "@/server/services/catalog.service";
+import { getStoreSettings } from "@/server/loaders/settings";
+
+export const instant = false;
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const product = await getProduct((await params).slug);
@@ -16,45 +19,81 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
 export default async function ProductPage({ params }: { params: Promise<{ slug: string }> }) {
   const product = await getProduct((await params).slug);
   if (!product) notFound();
-  const [related, reviews] = await Promise.all([
+  const [related, reviews, settings] = await Promise.all([
     getRelated(product.id, product.categorySlug),
     getReviews(product.id),
+    getStoreSettings(),
   ]);
+  const wa = settings?.whatsappNumber?.replace(/\D/g, "");
   const html = sanitizeRich(product.descriptionHtml);
   const closed = product.saleType === "preorder" && !product.poOpen;
   return (
-    <article className="grid gap-6 pb-20 md:grid-cols-2">
-      <SafeImg src={product.images[0]?.url} alt={product.name} className="aspect-square w-full rounded-theme object-cover" priority />
-      <div>
-        <p className="text-xs font-semibold uppercase text-gray-400">{product.categoryName}</p>
-        <h1 className="text-2xl font-extrabold">{product.name}</h1>
-        {product.saleType === "preorder" && (
-          <p className={`mt-2 text-sm font-bold ${closed ? "text-gray-500" : "text-secondary"}`}>
-            {closed ? "PO ditutup" : `Pre-Order, tutup ${fmtDateTime(product.poCloseAt)}`}
-            {product.poEstShipDate ? ` · estimasi kirim ${fmtDateOnly(product.poEstShipDate)}` : ""}
-            {product.poQuota ? ` · sisa kuota ${Math.max(0, product.poQuota - product.poOrderedCount)}` : ""}
-          </p>
-        )}
-        {product.shortDescription && <p className="mt-2 text-sm text-gray-600">{product.shortDescription}</p>}
-        <div className="mt-4"><BuyBox product={product} /></div>
+    <article className="bg-gray-100 pb-20">
+      <ProductGallery images={product.images} name={product.name} />
+
+      <div className="bg-white p-3">
+        <p className="text-[11px] font-semibold uppercase text-gray-400">{product.categoryName}</p>
+        <h1 className="mt-0.5 font-semibold leading-snug text-foreground">{product.name}</h1>
+        <div className="mt-1.5 flex items-center gap-2 text-xs text-gray-500">
+          <span>★ {Number(product.ratingAvg ?? 5).toFixed(1)}</span>
+          <span>·</span>
+          <span>{product.reviewCount} penilaian</span>
+          <span>·</span>
+          <span>{product.soldCount} terjual</span>
+        </div>
       </div>
-      {html && <div className="prose md:col-span-2" dangerouslySetInnerHTML={{ __html: html }} />}
-      <section className="md:col-span-2">
-        <h2 className="mb-2 font-extrabold">Ulasan ({product.reviewCount})</h2>
-        {reviews.length === 0 && <p className="text-sm text-gray-500">Belum ada ulasan.</p>}
-        <ul className="space-y-3">
+
+      {product.saleType === "preorder" && (
+        <div className={`mt-px border-l-4 p-3 text-sm ${closed ? "border-gray-500 bg-gray-50" : "border-indigo-600 bg-indigo-50"}`}>
+          <div className="font-bold">{closed ? "PO ditutup" : "Pre-Order"}</div>
+          <div className="mt-1 space-y-0.5 text-xs text-gray-600">
+            <div>{closed ? "PO ditutup pada" : "Tanggal tutup PO"}: <b>{fmtDateTime(product.poCloseAt)}</b></div>
+            {product.poEstShipDate && <div>Estimasi dikirim: <b>{fmtDateOnly(product.poEstShipDate)}</b></div>}
+            {product.poQuota && <div>Kuota PO: <b>{Math.max(0, product.poQuota - product.poOrderedCount)}</b> dari {product.poQuota} pcs tersisa</div>}
+          </div>
+        </div>
+      )}
+
+      <div className="mt-2 bg-white p-3">
+        <BuyBox product={product} wa={wa} />
+      </div>
+
+      {html && (
+        <div className="mt-2 bg-white p-3">
+          <b className="text-sm">Deskripsi Produk</b>
+          <div className="prose mt-2 text-sm text-gray-700" dangerouslySetInnerHTML={{ __html: html }} />
+        </div>
+      )}
+
+      <section className="mt-2 bg-white p-3">
+        <div className="flex justify-between">
+          <b className="text-sm">Ulasan ({product.reviewCount})</b>
+          <span className="text-xs text-gray-500">★ {Number(product.ratingAvg ?? 5).toFixed(1)}/5</span>
+        </div>
+        {reviews.length === 0 && <p className="mt-2 text-sm text-gray-400">Belum ada ulasan.</p>}
+        <div className="divide-y">
           {reviews.map((r) => (
-            <li key={r.id} className="rounded-theme bg-white p-3">
-              <p className="text-sm font-bold">{r.reviewerName} · {r.rating}/5 {r.verified && <span className="font-normal text-primary">Pembelian terverifikasi</span>}</p>
-              {r.comment && <p className="text-sm">{r.comment}</p>}
-            </li>
+            <div key={r.id} className="pt-3 mt-3 first:mt-2 first:pt-2">
+              <div className="flex items-center gap-2 text-sm">
+                <span className="flex h-7 w-7 items-center justify-center rounded-full bg-primary-soft font-bold text-primary">
+                  {r.reviewerName[0]}
+                </span>
+                <b>{r.reviewerName}</b>
+                <span className="text-xs text-amber-500">★ {r.rating}</span>
+                {r.verified && <span className="ml-auto text-[11px] text-primary">Terverifikasi</span>}
+              </div>
+              {r.comment && <p className="mt-1.5 text-sm text-gray-700">{r.comment}</p>}
+            </div>
           ))}
-        </ul>
+        </div>
       </section>
+
       {related.length > 0 && (
-        <section className="md:col-span-2">
-          <h2 className="mb-3 font-extrabold">Lainnya</h2>
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">{related.map((p) => <ProductCardView key={p.id} p={p} />)}</div>
+        <section className="p-2">
+          <b className="px-1 text-sm">Produk serupa</b>
+          <div className="mt-2 grid grid-cols-2 gap-2">
+            {related.map((p) => <ProductCardView key={p.id} p={p} />)}
+          </div>
         </section>
       )}
     </article>

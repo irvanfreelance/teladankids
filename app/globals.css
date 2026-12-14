@@ -36,11 +36,27 @@ body {
   -webkit-tap-highlight-color: transparent;
 }
 
+@layer base {
+  *, ::before, ::after {
+    border-color: #e5e7eb;
+  }
+}
+
 .no-scrollbar::-webkit-scrollbar {
   display: none;
 }
 .no-scrollbar {
   scrollbar-width: none;
+}
+
+.fbar {
+  position: fixed;
+  bottom: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 100%;
+  max-width: 430px;
+  z-index: 30;
 }
 
 @keyframes rise {

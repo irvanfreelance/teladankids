@@ -35,7 +35,7 @@ export default async function PanelLayout({ children }: { children: ReactNode })
           <form action={logout.bind(null, "/admin/masuk")}><button className="text-sm">Keluar</button></form>
         </div>
         <div className="p-4 pb-24">{children}</div>
-        <nav className="fixed inset-x-0 bottom-0 flex gap-2 overflow-x-auto border-t bg-white px-2 py-2 text-xs md:hidden">
+        <nav className="fbar flex gap-2 overflow-x-auto border-t bg-white px-2 py-2 text-xs">
           {LINKS.map(([href, label]) => <Link key={href} href={href} className="shrink-0 rounded-full bg-gray-100 px-3 py-1">{label}</Link>)}
         </nav>
       </div>

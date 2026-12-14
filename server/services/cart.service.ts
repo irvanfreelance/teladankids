@@ -20,8 +20,16 @@ export async function cartToken() {
   return token;
 }
 
+async function safeAuth() {
+  try {
+    return await auth();
+  } catch {
+    return null;
+  }
+}
+
 async function identity() {
-  const session = await auth();
+  const session = await safeAuth();
   const customerId = session?.customerId && session.portal !== "admin" ? session.customerId : null;
   const token = customerId ? null : await cartToken();
   if (customerId) {
@@ -53,7 +61,7 @@ export interface CartLine extends VariantForCart {
 }
 
 export async function readCart() {
-  const session = await auth();
+  const session = await safeAuth();
   const customerId = session?.customerId && session.portal !== "admin" ? session.customerId : null;
   const jar = await cookies();
   const token = jar.get(CART)?.value ?? null;

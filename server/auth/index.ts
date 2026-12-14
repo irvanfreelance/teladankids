@@ -25,6 +25,12 @@ function homeFor(portal: Portal) {
 export const { handlers, auth, signIn, signOut } = NextAuth({
   trustHost: true,
   secret: process.env.AUTH_SECRET,
+  logger: {
+    error(err) {
+      if (err.name === "JWTSessionError") return;
+      console.error(err);
+    },
+  },
   providers: [
     Google({
       clientId: process.env.GOOGLE_CLIENT_ID,

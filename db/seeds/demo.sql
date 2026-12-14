@@ -58,7 +58,19 @@ ON CONFLICT DO NOTHING;
 
 -- B2. Gambar produk (3 per produk; placeholder URL Vercel Blob)
 INSERT INTO product_images (product_id, url, alt_text, width, height, sort_order)
-SELECT p.id, 'https://tkdemo.public.blob.vercel-storage.com/products/' || p.slug || '/' || n || '.webp',
+SELECT p.id,
+       (ARRAY[
+         'https://images.unsplash.com/photo-1489710437720-ebb67ec84dd2?w=600&q=70&auto=format&fit=crop',
+         'https://images.unsplash.com/photo-1503944583220-79d8926ad5e2?w=600&q=70&auto=format&fit=crop',
+         'https://images.unsplash.com/photo-1514090458221-65bb69cf63e6?w=600&q=70&auto=format&fit=crop',
+         'https://images.unsplash.com/photo-1596870230751-ebdfce98ec42?w=600&q=70&auto=format&fit=crop',
+         'https://images.unsplash.com/photo-1622290291468-a28f7a7dc6a8?w=600&q=70&auto=format&fit=crop',
+         'https://images.unsplash.com/photo-1609873814058-a8928924184a?w=600&q=70&auto=format&fit=crop',
+         'https://images.unsplash.com/photo-1518831959646-742c3a14ebf7?w=600&q=70&auto=format&fit=crop',
+         'https://images.unsplash.com/photo-1519238263530-99bdd11df2ea?w=600&q=70&auto=format&fit=crop',
+         'https://images.unsplash.com/photo-1522771930-78848d9293e8?w=600&q=70&auto=format&fit=crop',
+         'https://images.unsplash.com/photo-1553062407-98eeb64c6a62?w=600&q=70&auto=format&fit=crop'
+       ])[((p.id + n - 2) % 10) + 1],
        p.name || ' — foto ' || n, 1200, 1200, n
 FROM products p CROSS JOIN generate_series(1, 3) AS n
 ON CONFLICT DO NOTHING;

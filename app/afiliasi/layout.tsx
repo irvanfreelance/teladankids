@@ -13,7 +13,7 @@ const TABS = [
 
 export default function AffiliateLayout({ children }: { children: ReactNode }) {
   return (
-    <div className="min-h-screen bg-amber-50 pb-20">
+    <div className="mx-auto min-h-screen w-full max-w-[430px] bg-amber-50 pb-20 shadow-sm">
       <header className="sticky top-0 z-20 border-b border-secondary/30 bg-white px-4 py-3">
         <div className="flex items-center justify-between">
           <Link href="/afiliasi" className="font-extrabold text-secondary">Ruang affiliate</Link>
@@ -21,7 +21,7 @@ export default function AffiliateLayout({ children }: { children: ReactNode }) {
         </div>
       </header>
       <div className="px-4 py-6">{children}</div>
-      <nav className="fixed inset-x-0 bottom-0 z-30 flex border-t bg-white">
+      <nav className="fbar flex border-t bg-white">
         {TABS.map(([href, label]) => (
           <Link key={label} href={href} className="flex-1 py-2 text-center text-[11px] font-semibold text-gray-600">{label}</Link>
         ))}

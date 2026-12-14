@@ -3,6 +3,7 @@ import { headers } from "next/headers";
 import type { ReactNode } from "react";
 import type { Category } from "@/server/queries/categories";
 import type { StoreSettings } from "@/server/queries/settings";
+import { BottomNav } from "@/components/shop/bottom-nav";
 
 function Icon({ d }: { d: string }) {
   return (
@@ -41,7 +42,7 @@ export async function ShopShell({
     [logged ? "/akun/profil" : "/akun", "Akun", ICONS.user],
   ] as const;
   return (
-    <>
+    <div className="mx-auto flex min-h-screen w-full max-w-[430px] flex-col bg-gray-100 shadow-sm">
       <header className="sticky top-0 z-20 bg-header text-on-header">
         <div className="flex items-center gap-2 px-3 py-2.5">
           <Link href="/" className="shrink-0 text-base font-extrabold tracking-tight">{name}</Link>
@@ -55,27 +56,9 @@ export async function ShopShell({
           </Link>
           {wa && <a href={`https://wa.me/${wa}`} target="_blank" rel="noreferrer" aria-label="WhatsApp" className="text-sm font-bold">WA</a>}
         </div>
-        <nav className="no-scrollbar flex gap-2 overflow-x-auto px-3 pb-2 text-sm">
-          {categories.map((c) => (
-            <Link key={c.id} href={`/kategori/${c.slug}`} className="shrink-0 rounded-full bg-white/15 px-3 py-1">{c.name}</Link>
-          ))}
-        </nav>
       </header>
-      <main className={`w-full flex-1 px-3 py-4 ${docked ? "pb-6" : "pb-24"}`}>{children}</main>
-      {!docked && (
-        <nav className="fixed inset-x-0 bottom-0 z-30 flex border-t bg-white">
-          {tabs.map(([href, label, icon]) => {
-            const on = href === "/" ? path === "/" : path.startsWith(href);
-            return (
-              <Link key={label} href={href} className={`relative flex-1 py-2 text-center text-[11px] ${on ? "font-bold text-primary" : "text-gray-500"}`}>
-                <Icon d={icon} />
-                {label}
-                {href === "/keranjang" && cartCount > 0 && <span className="absolute right-[18%] top-1 rounded-full bg-secondary px-1 text-[10px] text-on-secondary">{cartCount}</span>}
-              </Link>
-            );
-          })}
-        </nav>
-      )}
-    </>
+      <main className={`w-full flex-1 ${docked ? "pb-16" : "pb-20"}`}>{children}</main>
+      <BottomNav cartCount={cartCount} />
+    </div>
   );
 }

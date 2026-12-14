@@ -73,7 +73,7 @@ export default function CartPage() {
         <Button type="button" variant="outline" onClick={voucher}>Pakai</Button>
       </div>
       {msg && <p className="text-sm">{msg}</p>}
-      <div className="fixed inset-x-0 bottom-0 z-30 flex h-14 items-center border-t bg-white pl-4">
+      <div className="fbar flex h-14 items-center border-t bg-white pl-4">
         <p className="flex-1 text-sm">Total <b className="text-secondary">{rp(subtotal)}</b></p>
         <Link href="/checkout" className={`flex h-full items-center bg-secondary px-6 font-bold text-on-secondary ${!lines.length || mixed ? "pointer-events-none opacity-40" : ""}`}>Checkout</Link>
       </div>

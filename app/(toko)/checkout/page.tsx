@@ -142,7 +142,7 @@ export default function CheckoutPage() {
       })}
       <p className="font-extrabold">Perkiraan {rp(subtotal + (chosen?.cost ?? 0))}</p>
       {msg && <p className="text-sm text-red-600">{msg}</p>}
-      <div className="fixed inset-x-0 bottom-0 z-30 flex items-center gap-3 border-t bg-white px-4 py-3">
+      <div className="fbar flex items-center gap-3 border-t bg-white px-4 py-3">
         <p className="flex-1 text-sm">Total <b className="text-secondary">{rp(subtotal + (chosen?.cost ?? 0))}</b></p>
         <Button disabled={busy} type="submit">{busy ? "Memproses..." : "Buat pesanan"}</Button>
       </div>
