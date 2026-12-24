@@ -108,6 +108,11 @@ export async function findPaymentByMidtransOrder(midtransOrderId: string, exec: 
   return rows[0] ? map(rows[0]) : null;
 }
 
+export async function hasNotification(idem: string, exec: Db = db): Promise<boolean> {
+  const rows = await exec.query(`SELECT 1 FROM payment_notifications WHERE idempotency_key = $1 LIMIT 1`, [idem]);
+  return rows.length > 0;
+}
+
 export async function markPaymentStatus(id: number, status: string, paid: boolean, exec: Db): Promise<void> {
   await exec.query(
     `UPDATE payments SET status = $2, paid_at = CASE WHEN $3 THEN now() ELSE paid_at END WHERE id = $1`,

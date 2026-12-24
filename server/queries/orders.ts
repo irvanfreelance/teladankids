@@ -263,7 +263,7 @@ export async function insertOrder(o: NewOrder, exec: Db): Promise<{ id: number; 
        subtotal, discount_total, shipping_discount, grand_total, total_weight_gram, has_preorder, po_est_ship_date,
        affiliate_id, affiliate_ref_slug, affiliate_click_id, customer_note, expires_at
      ) VALUES (
-       'ORD' || to_char(now() AT TIME ZONE 'Asia/Jakarta', 'YYMMDD') || lpad(nextval('order_number_seq')::text, 4, '0'),
+       'TK-' || to_char(now() AT TIME ZONE 'Asia/Jakarta', 'YYYYMMDD') || '-' || lpad(nextval('order_number_seq')::text, 6, '0'),
        $1,$2,$3,$4,'unpaid',$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,
        now() + ($28 || ' minutes')::interval
      ) RETURNING id, order_number`,
