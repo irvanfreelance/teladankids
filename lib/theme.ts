@@ -21,12 +21,9 @@ function luminance(hex: string) {
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 }
 
-/** Teks putih atau gelap yang lolos kontras AA di atas warna latar. */
+/** Teks putih di atas warna latar, kecuali latar putih/sangat terang. */
 export function readableOn(bg: string): string {
-  const L = luminance(bg);
-  const white = 1.05 / (L + 0.05);
-  const dark = (L + 0.05) / 0.05;
-  return white >= dark ? "#ffffff" : "#111827";
+  return luminance(bg) > 0.85 ? "#111827" : "#ffffff";
 }
 
 export interface ThemeInput {

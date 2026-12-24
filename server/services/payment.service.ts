@@ -53,7 +53,7 @@ export async function startPayment(orderNumber: string, paymentCode: string, own
     });
   } catch (e) {
     if (!(e instanceof AppError) || e.code !== "MIDTRANS") throw e;
-    const snap = await createSnap({ orderId: midtransOrderId, amount, name: customer.name, email: customer.email, phone: customer.phone });
+    const snap = await createSnap({ orderId: midtransOrderId, amount, paymentCode, name: customer.name, email: customer.email, phone: customer.phone });
     return insertPayment({
       orderId: order.id,
       attempt,

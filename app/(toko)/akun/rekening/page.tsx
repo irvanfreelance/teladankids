@@ -5,7 +5,7 @@ import { saveBank } from "@/server/account/actions";
 import { BANKS } from "@/lib/status";
 import { maskAccount } from "@/lib/format";
 import { Field, Input, Select } from "@/components/ui/fields";
-import { Button } from "@/components/ui/button";
+import { SubmitButton } from "@/components/ui/submit-button";
 
 export default async function BankPage() {
   const session = await requireCustomer();
@@ -22,7 +22,7 @@ export default async function BankPage() {
       </Field>
       <Field label="Nomor rekening"><Input name="number" defaultValue={bank?.accountNumber ?? ""} required inputMode="numeric" /></Field>
       <Field label="Nama pemilik"><Input name="holder" defaultValue={bank?.accountHolderName ?? ""} required /></Field>
-      <Button type="submit">Simpan</Button>
+      <SubmitButton successMessage="Rekening berhasil disimpan">Simpan</SubmitButton>
     </form>
   );
 }

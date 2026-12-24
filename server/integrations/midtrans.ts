@@ -10,7 +10,10 @@ function serverKey() {
 }
 
 function prod() {
-  return process.env.MIDTRANS_IS_PRODUCTION === "true";
+  if (process.env.MIDTRANS_IS_PRODUCTION === "true") return true;
+  if (process.env.MIDTRANS_IS_PRODUCTION === "false") return false;
+  const k = process.env.MIDTRANS_SERVER_KEY ?? "";
+  return k.length > 0 && !k.startsWith("SB-");
 }
 
 function apiBase() {
@@ -87,8 +90,8 @@ export async function chargeCore(input: ChargeInput): Promise<ChargeResult> {
   });
   const raw = (await res.json()) as Record<string, unknown>;
   await remember(input.orderId, endpoint, request, raw, res.status);
-  if (!res.ok || raw.status_code === "400" || raw.status_code === "401") {
-    throw new AppError(502, "MIDTRANS", "Pembayaran gagal dibuat. Coba metode lain.");
+  if (!res.ok || (raw.status_code && !["200", "201"].includes(String(raw.status_code)))) {
+    throw new AppError(502, "MIDTRANS", String(raw.status_message ?? "Pembayaran gagal dibuat. Coba metode lain."));
   }
   const va = Array.isArray(raw.va_numbers) ? (raw.va_numbers[0] as { va_number?: string }) : undefined;
   const actions = Array.isArray(raw.actions) ? (raw.actions as { name?: string; url?: string }[]) : [];
@@ -105,11 +108,20 @@ export async function chargeCore(input: ChargeInput): Promise<ChargeResult> {
   };
 }
 
-export async function createSnap(input: { orderId: string; amount: number; name: string; email?: string | null; phone: string }) {
+function snapEnabledPayments(paymentCode?: string): string[] | undefined {
+  if (!paymentCode) return undefined;
+  if (paymentCode === "mandiri_va") return ["echannel"];
+  if (paymentCode === "qris") return ["other_qris"];
+  return [paymentCode];
+}
+
+export async function createSnap(input: { orderId: string; amount: number; paymentCode?: string; name: string; email?: string | null; phone: string }) {
   const endpoint = `${snapBase()}/snap/v1/transactions`;
+  const enabled_payments = snapEnabledPayments(input.paymentCode);
   const request = {
     transaction_details: { order_id: input.orderId, gross_amount: input.amount },
     customer_details: { first_name: input.name, email: input.email || undefined, phone: input.phone },
+    ...(enabled_payments ? { enabled_payments } : {}),
   };
   const res = await fetch(endpoint, {
     method: "POST",

@@ -3,6 +3,7 @@ import "@/types/auth";
 import NextAuth from "next-auth";
 import Google from "next-auth/providers/google";
 import { cookies } from "next/headers";
+import { connection } from "next/server";
 import { touchAdminLogin, findAdminByEmail, getAdmin } from "@/server/queries/admins";
 import { getAffiliateByCustomer } from "@/server/queries/affiliates";
 import { upsertCustomerFromGoogle } from "@/server/queries/customers";
@@ -118,12 +119,14 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
 });
 
 export async function requireCustomer() {
+  await connection();
   const session = await auth();
   if (!session?.customerId || (session.portal !== "customer" && session.portal !== "affiliate")) return null;
   return session;
 }
 
 export async function requireAdmin() {
+  await connection();
   const session = await auth();
   if (!session?.adminId || session.portal !== "admin") return null;
   const admin = await getAdmin(session.adminId);

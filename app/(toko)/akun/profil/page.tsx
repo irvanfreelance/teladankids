@@ -3,7 +3,7 @@ import { requireCustomer } from "@/server/auth";
 import { getCustomer } from "@/server/queries/customers";
 import { saveProfile } from "@/server/account/actions";
 import { Field, Input, Select } from "@/components/ui/fields";
-import { Button } from "@/components/ui/button";
+import { SubmitButton } from "@/components/ui/submit-button";
 
 export default async function ProfilePage() {
   const session = await requireCustomer();
@@ -24,7 +24,7 @@ export default async function ProfilePage() {
         </Select>
       </Field>
       <Field label="Tanggal lahir"><Input name="birth" type="date" defaultValue={me.birthDate ?? ""} /></Field>
-      <Button type="submit">Simpan</Button>
+      <SubmitButton successMessage="Profil berhasil disimpan">Simpan</SubmitButton>
     </form>
   );
 }

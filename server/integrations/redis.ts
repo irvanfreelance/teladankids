@@ -17,8 +17,8 @@ const P = "tk:";
 export const TTL = {
   products: 5 * 60,
   payment: 60 * 60,
-  shippingAreas: 24 * 60 * 60,
-  shippingCost: 24 * 60 * 60,
+  shippingAreas: 0, // tanpa TTL (permanen)
+  shippingCost: 30 * 24 * 60 * 60, // 1 bulan (30 hari)
 } as const;
 
 /** Baca-isi cache. Gangguan Redis tidak boleh mematikan toko: jatuh ke sumber asli. */
@@ -33,7 +33,11 @@ export async function cached<T>(key: string, ttl: number, load: () => Promise<T>
   }
   const value = await load();
   try {
-    await r.set(P + key, value as unknown as object, { ex: ttl });
+    if (ttl > 0) {
+      await r.set(P + key, value as unknown as object, { ex: ttl });
+    } else {
+      await r.set(P + key, value as unknown as object);
+    }
   } catch {
     /* abaikan kegagalan tulis cache */
   }

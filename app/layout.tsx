@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Source_Sans_3 } from "next/font/google";
+import { Toaster } from "sonner";
 import { deriveTheme } from "@/lib/theme";
 import { getStoreSettings } from "@/server/loaders/settings";
 import "./globals.css";
@@ -30,7 +31,10 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
     : {};
   return (
     <html lang="id" className={`${sourceSans.variable} h-full antialiased`} style={theme as React.CSSProperties}>
-      <body className="min-h-full flex flex-col">{children}</body>
+      <body className="min-h-full flex flex-col" suppressHydrationWarning>
+        {children}
+        <Toaster position="top-center" richColors />
+      </body>
     </html>
   );
 }
