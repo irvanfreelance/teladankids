@@ -14,9 +14,16 @@ export const fmtDateTime = (v: string | Date | null | undefined) =>
   v ? dtFmt.format(toDate(v)).replace(/\./g, ":").replace(",", "") + " WIB" : "-";
 
 /** Tanggal "YYYY-MM-DD" untuk kolom date (tanpa pergeseran zona). */
-export function fmtDateOnly(v: string | null | undefined) {
+export function fmtDateOnly(v: string | Date | null | undefined) {
   if (!v) return "-";
+  if (v instanceof Date) {
+    return Number.isNaN(v.getTime()) ? "-" : dayFmt.format(v);
+  }
   const [y, m, d] = v.slice(0, 10).split("-").map(Number);
+  if (!Number.isFinite(y) || !Number.isFinite(m) || !Number.isFinite(d)) {
+    const parsed = new Date(v);
+    return Number.isNaN(parsed.getTime()) ? "-" : dayFmt.format(parsed);
+  }
   return dayFmt.format(new Date(Date.UTC(y, m - 1, d, 5)));
 }
 

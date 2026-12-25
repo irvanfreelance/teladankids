@@ -54,6 +54,7 @@ export interface Order {
   completedAt: string | null;
   createdAt: string;
   waybill: string | null;
+  paymentMethod: string | null;
   items: OrderItem[];
 }
 
@@ -62,7 +63,8 @@ const ORDER_COLS = `o.id, o.order_number, o.customer_id, o.guest_name, o.guest_e
   o.courier_code, o.courier_service, o.courier_label, o.shipping_cost, o.voucher_code, o.subtotal, o.discount_total,
   o.shipping_discount, o.grand_total, o.total_weight_gram, o.has_preorder, to_char(o.po_est_ship_date,'YYYY-MM-DD') AS po_est_ship_date,
   o.customer_note, o.cancel_reason, o.expires_at, o.paid_at, o.packing_at, o.shipped_at, o.completed_at, o.created_at,
-  (SELECT waybill_id FROM shipments s WHERE s.order_id = o.id ORDER BY s.id DESC LIMIT 1) AS waybill`;
+  (SELECT waybill_id FROM shipments s WHERE s.order_id = o.id ORDER BY s.id DESC LIMIT 1) AS waybill,
+  (SELECT CASE WHEN p.bank IS NOT NULL AND p.bank <> '' THEN upper(p.bank) || ' (' || p.payment_type || ')' ELSE upper(p.payment_type) END FROM payments p WHERE p.order_id = o.id ORDER BY p.id DESC LIMIT 1) AS payment_method`;
 
 function mapItem(r: Row): OrderItem {
   return {
@@ -119,6 +121,7 @@ function mapOrder(r: Row, items: OrderItem[]): Order {
     completedAt: iso(r.completed_at),
     createdAt: iso(r.created_at) as string,
     waybill: (r.waybill as string) ?? null,
+    paymentMethod: (r.payment_method as string) ?? null,
     items,
   };
 }

@@ -17,11 +17,34 @@ function url(): string {
 let _sql: ReturnType<typeof neon> | undefined;
 let _pool: Pool | undefined;
 
-/** Koneksi HTTP (pooled) untuk query tunggal. */
+/** Koneksi HTTP (pooled) untuk query tunggal, dengan retry otomatis untuk AbortError/cold-start Neon. */
 export const db: Db = {
   async query<T = Row>(text: string, params: unknown[] = []) {
     _sql ??= neon(url());
-    return (await _sql.query(text, params)) as T[];
+    const maxAttempts = 4;
+    for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+      try {
+        return (await _sql.query(text, params)) as T[];
+      } catch (err) {
+        const src = (err as { sourceError?: unknown })?.sourceError;
+        const isAbort =
+          (err instanceof Error &&
+            (err.name === "AbortError" ||
+              err.message.includes("AbortError") ||
+              err.message.includes("This operation was aborted"))) ||
+          (src instanceof Error && src.name === "AbortError");
+        if (!isAbort) {
+          throw err;
+        }
+        if (attempt === maxAttempts) {
+          _pool ??= new Pool({ connectionString: url(), max: 5 });
+          const res = await _pool.query(text, params as unknown[]);
+          return res.rows as T[];
+        }
+        await new Promise((r) => setTimeout(r, attempt * 400));
+      }
+    }
+    return [] as T[];
   },
 };
 
