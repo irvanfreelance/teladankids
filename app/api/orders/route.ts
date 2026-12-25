@@ -15,6 +15,7 @@ const body = z.object({
   courier: z.string().min(2).max(30),
   service: z.string().min(1).max(40),
   note: z.string().max(500).optional(),
+  noOngkir: z.boolean().optional(),
 });
 
 export async function POST(req: Request) {
@@ -39,6 +40,7 @@ export async function POST(req: Request) {
       courier: data.courier,
       service: data.service,
       note: data.note ?? null,
+      noOngkir: data.noOngkir === true,
     });
     await invalidate(CACHE_KEYS.products);
     return json(order, 201);

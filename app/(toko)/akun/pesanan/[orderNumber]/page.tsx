@@ -27,6 +27,8 @@ export default async function OrderDetail({ params }: { params: Promise<{ orderN
   if (order.waybill) {
     try { tracking = await trackShipment(order.waybill, order.courierCode); } catch { tracking = []; }
   }
+  // Tanggal tutup PO dibandingkan dengan waktu request; halaman ini dinamis.
+  // eslint-disable-next-line react-hooks/purity -- perlu waktu saat request untuk kunci refund PO
   const poLocked = order.hasPreorder && order.items.some((i) => i.poCloseAt && new Date(i.poCloseAt).getTime() <= Date.now());
   return (
     <div className="space-y-4">

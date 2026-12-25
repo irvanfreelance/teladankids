@@ -29,6 +29,7 @@ export interface ChargeInput {
   amount: number;
   paymentCode: string;
   customer: { name: string; email?: string | null; phone: string };
+  itemDetails?: { id: string; price: number; quantity: number; name: string }[];
 }
 
 export interface ChargeResult {
@@ -51,6 +52,7 @@ function chargeBody(input: ChargeInput): Record<string, unknown> {
       email: input.customer.email || undefined,
       phone: input.customer.phone,
     },
+    ...(input.itemDetails?.length ? { item_details: input.itemDetails } : {}),
   };
   const code = input.paymentCode;
   if (code === "qris") return { ...base, payment_type: "qris", qris: { acquirer: "gopay" } };
@@ -115,12 +117,21 @@ function snapEnabledPayments(paymentCode?: string): string[] | undefined {
   return [paymentCode];
 }
 
-export async function createSnap(input: { orderId: string; amount: number; paymentCode?: string; name: string; email?: string | null; phone: string }) {
+export async function createSnap(input: {
+  orderId: string;
+  amount: number;
+  paymentCode?: string;
+  name: string;
+  email?: string | null;
+  phone: string;
+  itemDetails?: { id: string; price: number; quantity: number; name: string }[];
+}) {
   const endpoint = `${snapBase()}/snap/v1/transactions`;
   const enabled_payments = snapEnabledPayments(input.paymentCode);
   const request = {
     transaction_details: { order_id: input.orderId, gross_amount: input.amount },
     customer_details: { first_name: input.name, email: input.email || undefined, phone: input.phone },
+    ...(input.itemDetails?.length ? { item_details: input.itemDetails } : {}),
     ...(enabled_payments ? { enabled_payments } : {}),
   };
   const res = await fetch(endpoint, {

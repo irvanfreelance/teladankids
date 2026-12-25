@@ -32,13 +32,14 @@ export interface CheckoutInput {
   courier: string;
   service: string;
   note: string | null;
+  noOngkir?: boolean;
 }
 
 export async function placeOrder(input: CheckoutInput) {
   if (!process.env.MIDTRANS_SERVER_KEY) {
     throw new AppError(503, "PAYMENT_UNAVAILABLE", "Pembayaran belum bisa diproses. Kunci Midtrans belum diisi.");
   }
-  if (!process.env.RAJAONGKIR_API_KEY) {
+  if (!input.noOngkir && !process.env.RAJAONGKIR_API_KEY) {
     throw new AppError(503, "SHIPPING_UNAVAILABLE", "Ongkir belum bisa dihitung. Kunci RajaOngkir belum diisi.");
   }
   const settings = await getSettings();
@@ -70,9 +71,16 @@ export async function placeOrder(input: CheckoutInput) {
 
   const subtotal = lines.reduce((s, l) => s + l.price * l.quantity, 0);
   const weight = lines.reduce((s, l) => s + l.weightGram * l.quantity, 0);
-  const rate = await priceFor(input.areaId, weight, input.courier, input.service);
+  let rate: { courier: string; courierName: string; service: string; cost: number };
+  try {
+    rate = await priceFor(input.areaId, weight, input.courier, input.service);
+  } catch (e) {
+    if (!input.noOngkir) throw e;
+    rate = { courier: input.courier, courierName: input.courier.toUpperCase(), service: input.service, cost: 0 };
+  }
   let shipping = rate.cost;
   if (settings.freeShippingThreshold && subtotal >= settings.freeShippingThreshold) shipping = 0;
+  if (input.noOngkir) shipping = 0;
 
   let voucherId: number | null = null;
   let voucherCode: string | null = null;
@@ -120,7 +128,7 @@ export async function placeOrder(input: CheckoutInput) {
       courierCode: rate.courier,
       courierService: rate.service,
       courierLabel: `${rate.courierName} ${rate.service}`,
-      shippingCost: rate.cost,
+      shippingCost: input.noOngkir ? 0 : rate.cost,
       voucherId,
       voucherCode,
       subtotal,

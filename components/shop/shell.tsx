@@ -1,9 +1,10 @@
 import Link from "next/link";
-import { headers } from "next/headers";
+import { cookies, headers } from "next/headers";
 import type { ReactNode } from "react";
 import type { Category } from "@/server/queries/categories";
 import type { StoreSettings } from "@/server/queries/settings";
 import { BottomNav } from "@/components/shop/bottom-nav";
+import { NO_ONGKIR_COOKIE, withNoOngkir } from "@/lib/no-ongkir";
 
 function Icon({ d }: { d: string }) {
   return (
@@ -30,6 +31,8 @@ export async function ShopShell({
   children: ReactNode;
 }) {
   const path = (await headers()).get("x-pathname") ?? "/";
+  const noOngkir = (await cookies()).get(NO_ONGKIR_COOKIE)?.value === "1";
+  const cartHref = withNoOngkir("/keranjang", noOngkir);
   const docked = path.startsWith("/produk/") || path === "/keranjang" || path === "/checkout" || path.startsWith("/bayar/");
   const logged = path.startsWith("/akun");
   const name = settings?.storeName ?? "Toko";
@@ -37,7 +40,7 @@ export async function ShopShell({
   const tabs = [
     ["/", "Beranda", ICONS.home],
     ["/cari", "Katalog", ICONS.search],
-    ["/keranjang", "Keranjang", ICONS.cart],
+    [cartHref, "Keranjang", ICONS.cart],
     [logged ? "/akun" : "/lacak", logged ? "Pesanan" : "Cek pesanan", ICONS.box],
     [logged ? "/akun/profil" : "/akun", "Akun", ICONS.user],
   ] as const;
@@ -50,7 +53,7 @@ export async function ShopShell({
             <input name="q" aria-label="Cari produk" placeholder={`Cari di ${name}`} className="min-w-0 flex-1 px-3 py-1.5 text-sm text-foreground outline-none" />
             <button className="bg-secondary px-3 text-on-secondary" aria-label="Cari"><Icon d={ICONS.search} /></button>
           </form>
-          <Link href="/keranjang" className="relative" aria-label="Keranjang">
+          <Link href={cartHref} className="relative" aria-label="Keranjang">
             <Icon d={ICONS.cart} />
             {cartCount > 0 && <span className="absolute -right-2 -top-2 rounded-full bg-secondary px-1.5 text-[10px] font-bold text-on-secondary">{cartCount}</span>}
           </Link>
@@ -58,7 +61,7 @@ export async function ShopShell({
         </div>
       </header>
       <main className={`w-full flex-1 ${docked ? "pb-16" : "pb-20"}`}>{children}</main>
-      <BottomNav cartCount={cartCount} />
+      <BottomNav cartCount={cartCount} cartHref={cartHref} />
     </div>
   );
 }
