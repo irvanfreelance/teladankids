@@ -22,6 +22,7 @@ const ICONS = {
 export function BottomNav({ cartCount, cartHref = "/keranjang" }: { cartCount: number; cartHref?: string }) {
   const path = usePathname() || "/";
   const docked =
+    path === "/masuk" ||
     path.startsWith("/produk/") ||
     path === "/keranjang" ||
     path === "/checkout" ||

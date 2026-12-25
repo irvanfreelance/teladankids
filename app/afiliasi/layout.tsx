@@ -1,15 +1,8 @@
 import type { ReactNode } from "react";
+import Link from "next/link";
+import { AffiliateBottomNav } from "@/components/affiliate/bottom-nav";
 
 export const instant = false;
-import Link from "next/link";
-
-const TABS = [
-  ["/afiliasi", "Beranda"],
-  ["/afiliasi#tautan", "Link"],
-  ["/afiliasi#komisi", "Komisi"],
-  ["/afiliasi#materi", "Materi"],
-  ["/afiliasi#cairkan", "Cairkan"],
-] as const;
 
 export default function AffiliateLayout({ children }: { children: ReactNode }) {
   return (
@@ -21,11 +14,7 @@ export default function AffiliateLayout({ children }: { children: ReactNode }) {
         </div>
       </header>
       <div className="px-4 py-6">{children}</div>
-      <nav className="fbar flex border-t bg-white">
-        {TABS.map(([href, label]) => (
-          <Link key={label} href={href} className="flex-1 py-2 text-center text-[11px] font-semibold text-gray-600">{label}</Link>
-        ))}
-      </nav>
+      <AffiliateBottomNav />
     </div>
   );
 }

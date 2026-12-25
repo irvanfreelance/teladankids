@@ -28,6 +28,7 @@ export interface StoreSettings {
   freeShippingThreshold: number | null;
   orderExpiryMinutes: number;
   affiliateEnabled: boolean;
+  affiliateAutoApprove?: boolean;
   affiliateCookieDays: number;
   affiliateHoldDays: number;
   affiliateMinPayout: number;
@@ -41,7 +42,7 @@ const SELECT = `
   s.origin_shipping_area_id, s.origin_address_line, s.origin_contact_name, s.origin_contact_phone,
   a.label AS origin_area_label, a.provider_area_id AS origin_provider_area_id,
   s.enabled_couriers, s.free_shipping_threshold, s.order_expiry_minutes,
-  s.affiliate_enabled, s.affiliate_cookie_days, s.affiliate_hold_days, s.affiliate_min_payout,
+  s.affiliate_enabled, s.affiliate_auto_approve, s.affiliate_cookie_days, s.affiliate_hold_days, s.affiliate_min_payout,
   s.seo_default_title, s.seo_default_description`;
 
 const map = (r: Row): StoreSettings => ({
@@ -73,6 +74,7 @@ const map = (r: Row): StoreSettings => ({
   affiliateCookieDays: n(r.affiliate_cookie_days),
   affiliateHoldDays: n(r.affiliate_hold_days),
   affiliateMinPayout: n(r.affiliate_min_payout),
+  affiliateAutoApprove: Boolean(r.affiliate_auto_approve),
   seoDefaultTitle: (r.seo_default_title as string) ?? null,
   seoDefaultDescription: (r.seo_default_description as string) ?? null,
 });
@@ -82,6 +84,10 @@ export async function getSettings(exec: Db = db): Promise<StoreSettings | null> 
     `SELECT ${SELECT} FROM store_settings s LEFT JOIN shipping_areas a ON a.id = s.origin_shipping_area_id LIMIT 1`,
   );
   return rows[0] ? map(rows[0]) : null;
+}
+
+export async function setAffiliateAutoApprove(enabled: boolean, exec: Db = db): Promise<void> {
+  await exec.query(`UPDATE store_settings SET affiliate_auto_approve = $1`, [enabled]);
 }
 
 export interface SettingsPatch {
@@ -105,6 +111,7 @@ export interface SettingsPatch {
   freeShippingThreshold: number | null;
   orderExpiryMinutes: number;
   affiliateEnabled: boolean;
+  affiliateAutoApprove?: boolean;
   affiliateCookieDays: number;
   affiliateHoldDays: number;
   affiliateMinPayout: number;

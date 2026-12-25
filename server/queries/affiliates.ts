@@ -60,13 +60,13 @@ export async function slugTaken(slug: string, exceptId?: number, exec: Db = db):
 }
 
 export async function createAffiliate(
-  p: { customerId: number; refSlug: string; name: string; email: string; phone: string; bankName: string; bankAccountNumber: string; bankAccountName: string },
+  p: { customerId: number; refSlug: string; name: string; email: string; phone: string; bankName: string; bankAccountNumber: string; bankAccountName: string; status?: "pending" | "active" },
   exec: Db = db,
 ): Promise<number> {
   const rows = await exec.query(
     `INSERT INTO affiliates (customer_id, ref_slug, name, email, phone, status, bank_name, bank_account_number, bank_account_name)
-     VALUES ($1,$2,$3,$4,$5,'pending',$6,$7,$8) RETURNING id`,
-    [p.customerId, p.refSlug, p.name, p.email, p.phone, p.bankName, p.bankAccountNumber, p.bankAccountName],
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id`,
+    [p.customerId, p.refSlug, p.name, p.email, p.phone, p.status ?? "pending", p.bankName, p.bankAccountNumber, p.bankAccountName],
   );
   return n(rows[0].id);
 }

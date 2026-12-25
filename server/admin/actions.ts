@@ -25,7 +25,7 @@ import { markTransferred } from "@/server/queries/refunds";
 import { setAffiliateStatus, updateAffiliateSlug } from "@/server/queries/affiliates";
 import { markPayout, upsertGlobalRule } from "@/server/queries/commissions";
 import { createMaterial } from "@/server/queries/materials";
-import { updateSettings, type SettingsPatch } from "@/server/queries/settings";
+import { setAffiliateAutoApprove, updateSettings, type SettingsPatch } from "@/server/queries/settings";
 import { deleteInstruction, insertInstruction, updatePaymentMethod } from "@/server/queries/payment-methods";
 import { updateTemplate } from "@/server/queries/notifications";
 import { VIBES, type Vibe } from "@/lib/theme";
@@ -36,6 +36,13 @@ async function adminId() {
   const session = await requireAdmin();
   if (!session?.adminId) redirect("/admin/masuk");
   return session.adminId;
+}
+
+export async function toggleAffiliateAutoApprove(form: FormData) {
+  await adminId();
+  const enabled = form.get("enabled") === "true";
+  await setAffiliateAutoApprove(enabled);
+  revalidatePath("/admin/afiliasi");
 }
 
 async function dropShopCache(extra: string[] = []) {

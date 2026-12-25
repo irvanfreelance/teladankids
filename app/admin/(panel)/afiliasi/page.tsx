@@ -1,16 +1,32 @@
 import { listAffiliates } from "@/server/queries/affiliates";
 import { listPayoutsAdmin } from "@/server/queries/commissions";
-import { decidePayout, setAffiliate, saveCommissionRule as saveRule } from "@/server/admin/actions";
+import { getSettings } from "@/server/queries/settings";
+import { decidePayout, setAffiliate, saveCommissionRule as saveRule, toggleAffiliateAutoApprove } from "@/server/admin/actions";
 import { rp } from "@/lib/money";
 import { Field, Input, Select } from "@/components/ui/fields";
 import { Button } from "@/components/ui/button";
 import { saveMaterial } from "@/server/admin/actions";
 
 export default async function AdminAffiliate() {
-  const [people, payouts] = await Promise.all([listAffiliates(), listPayoutsAdmin()]);
+  const [people, payouts, settings] = await Promise.all([listAffiliates(), listPayoutsAdmin(), getSettings()]);
+  const autoApprove = settings?.affiliateAutoApprove ?? false;
   return (
     <div className="space-y-6">
       <h1 className="text-xl font-extrabold">Affiliate</h1>
+      <form action={toggleAffiliateAutoApprove} className="flex max-w-md items-center justify-between gap-4 rounded-theme bg-white p-4">
+        <div>
+          <h2 className="font-bold">Verifikasi pendaftaran</h2>
+          <p className="text-xs text-gray-500">
+            {autoApprove
+              ? "Auto-approve aktif: pendaftar baru langsung berstatus active."
+              : "Verifikasi manual: pendaftar baru berstatus pending sampai disetujui."}
+          </p>
+        </div>
+        <input type="hidden" name="enabled" value={autoApprove ? "false" : "true"} />
+        <Button type="submit" variant={autoApprove ? "primary" : "outline"}>
+          {autoApprove ? "Auto-approve: ON" : "Auto-approve: OFF"}
+        </Button>
+      </form>
       <form action={saveRule} className="max-w-md rounded-theme bg-white p-4">
         <h2 className="mb-2 font-bold">Komisi global</h2>
         <Field label="Tipe"><Select name="type" defaultValue="percent"><option value="percent">Persen</option><option value="fixed">Nominal per penjualan</option></Select></Field>

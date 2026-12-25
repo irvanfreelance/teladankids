@@ -27,6 +27,7 @@ export async function registerAffiliate(form: FormData) {
   let slug = normalizeRefSlug(String(form.get("slug") || me.name));
   if (!REF_SLUG_RE.test(slug)) slug = `aff-${id}`;
   if (await slugTaken(slug)) slug = `${slug}-${id}`.slice(0, 30);
+  const settings = await getSettings();
   await createAffiliate({
     customerId: id,
     refSlug: slug,
@@ -36,6 +37,7 @@ export async function registerAffiliate(form: FormData) {
     bankName: String(form.get("bank")),
     bankAccountNumber: String(form.get("account")),
     bankAccountName: String(form.get("holder")),
+    status: settings?.affiliateAutoApprove ? "active" : "pending",
   });
   redirect("/afiliasi");
 }
