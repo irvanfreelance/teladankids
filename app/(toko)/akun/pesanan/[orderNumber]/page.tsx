@@ -39,7 +39,18 @@ export default async function OrderDetail({ params }: { params: Promise<{ orderN
       <p className="text-sm">{order.courierLabel}{order.waybill ? ` · resi ${order.waybill}` : ""}</p>
       {order.hasPreorder && <p className="text-sm">Pre-Order · estimasi kirim {order.poEstShipDate ?? "-"}</p>}
       <ul>{order.items.map((i) => <li key={i.id} className="text-sm">{i.productName} ({i.variantLabel}) × {i.quantity} · {rp(i.lineTotal)}</li>)}</ul>
-      <p className="font-extrabold">Total {rp(order.grandTotal)}</p>
+      <div className="space-y-1 text-sm">
+        <p>Subtotal {rp(order.subtotal)}</p>
+        {order.discountTotal > 0 && <p>Diskon -{rp(order.discountTotal)}</p>}
+        <p>Ongkir {rp(order.shippingCost)}</p>
+        {order.shippingDiscount > 0 && (
+          <p>
+            Subsidi Ongkir (-{rp(order.shippingDiscount)})
+            {order.freeShippingRuleName ? ` · ${order.freeShippingRuleName}` : order.voucherCode ? ` · ${order.voucherCode}` : ""}
+          </p>
+        )}
+        <p className="font-extrabold">Total {rp(order.grandTotal)}</p>
+      </div>
       <ol className="space-y-1 text-sm">
         {history.map((h, i) => <li key={i}>{fmtDateTime(h.at)} · {ORDER_STATUS_LABEL[h.to as OrderStatus] ?? h.to}</li>)}
         {tracking.map((t, i) => <li key={`t${i}`}>{t.time} · {t.description}</li>)}

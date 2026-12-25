@@ -4,9 +4,13 @@ import { randomBytes } from "node:crypto";
 import { conflict } from "@/lib/errors";
 import { createCart, getActiveCart, listCartItems, mergeGuestCart, setCartAffiliate, setCartVoucher, upsertCartItem } from "@/server/queries/carts";
 import { getVariantsForCart, type VariantForCart } from "@/server/queries/products";
-import { getLiveVoucherByCode, countCustomerUsage } from "@/server/queries/vouchers";
+import { getLiveVoucherByCode, countCustomerUsage, getVoucherById } from "@/server/queries/vouchers";
 import { getAffiliateBySlug } from "@/server/queries/affiliates";
 import { auth } from "@/server/auth";
+import { priceCartVariants } from "@/server/services/pricing.service";
+import { evaluateCartFreeShipping } from "@/server/services/free-shipping.service";
+import { freeShippingProgressCopy } from "@/lib/free-shipping";
+import { rp } from "@/lib/money";
 
 const CART = "tk_cart";
 
@@ -67,10 +71,13 @@ export async function readCart() {
   const token = jar.get(CART)?.value ?? null;
   const cart = await getActiveCart(customerId ? { customerId } : { token });
   if (!cart) {
-    return { cartId: 0, customerId, voucherId: null, lines: [] as CartLine[], subtotal: 0, weight: 0, mixed: false };
+    return {
+      cartId: 0, customerId, voucherId: null, voucher: null, lines: [] as CartLine[], subtotal: 0, savings: 0, weight: 0, mixed: false,
+      freeShipping: { eligible: false, progressPct: 0, remaining: 0, maxSubsidy: null, message: null },
+    };
   }
   const raw = await listCartItems(cart.id);
-  const variants = await getVariantsForCart(raw.map((i) => i.variantId));
+  const variants = await priceCartVariants(await getVariantsForCart(raw.map((i) => i.variantId)));
   const byId = new Map(variants.map((v) => [v.variantId, v]));
   const lines: CartLine[] = [];
   for (const item of raw) {
@@ -83,7 +90,37 @@ export async function readCart() {
   const subtotal = lines.reduce((s, l) => s + l.lineTotal, 0);
   const weight = lines.reduce((s, l) => s + l.weightGram * l.quantity, 0);
   const types = new Set(lines.map((l) => l.saleType));
-  return { cartId: cart.id, customerId, voucherId: cart.voucherId, lines, subtotal, weight, mixed: types.size > 1 };
+  const savings = lines.reduce((s, l) => s + Math.max(0, (l.comparePrice ?? l.price) - l.price) * l.quantity, 0);
+  const voucher = cart.voucherId ? await getVoucherById(cart.voucherId) : null;
+  const productVoucherApplied = Boolean(voucher?.isActive && voucher.discountType !== "free_shipping");
+  const shippingEval = await evaluateCartFreeShipping({
+    subtotal,
+    items: lines.map((l) => ({ saleType: l.saleType, categoryId: l.categoryId })),
+    province: null,
+    courierCode: null,
+    productVoucherApplied,
+    shippingCost: 0,
+  });
+  return {
+    cartId: cart.id,
+    customerId,
+    voucherId: cart.voucherId,
+    voucher: voucher
+      ? { code: voucher.code, discountType: voucher.discountType, discountValue: voucher.discountValue, maxDiscount: voucher.maxDiscount }
+      : null,
+    lines,
+    subtotal,
+    savings,
+    weight,
+    mixed: types.size > 1,
+    freeShipping: {
+      eligible: Boolean(shippingEval.match),
+      progressPct: shippingEval.match ? 100 : (shippingEval.progress?.progressPct ?? 0),
+      remaining: shippingEval.progress?.remaining ?? 0,
+      maxSubsidy: shippingEval.match?.rule.maxSubsidy ?? shippingEval.progress?.maxSubsidy ?? null,
+      message: freeShippingProgressCopy(shippingEval, rp),
+    },
+  };
 }
 
 export async function changeItem(variantId: number, quantity: number) {

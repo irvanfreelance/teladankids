@@ -10,7 +10,16 @@ import { adjustStock } from "@/server/queries/inventory";
 import { tx } from "@/server/db/client";
 import { adminTransition, saveWaybill } from "@/server/services/order.service";
 import { markPoPacking } from "@/server/queries/orders";
-import { createVoucher, softDeleteVoucher, updateVoucher, type VoucherInput } from "@/server/queries/vouchers";
+import { createVoucher, setVoucherActive, softDeleteVoucher, updateVoucher, type VoucherInput } from "@/server/queries/vouchers";
+import {
+  createFreeShippingRule, setFreeShippingRuleActive, softDeleteFreeShippingRule, updateFreeShippingRule, type FreeShippingRuleInput,
+} from "@/server/queries/free-shipping";
+import {
+  createPricePromo, setPricePromoActive, softDeletePricePromo, updatePricePromo, type PricePromoInput,
+} from "@/server/queries/price-promos";
+import { parseWibDateTime } from "@/lib/schedule";
+import { validateComparePrice } from "@/lib/pricing";
+import { badRequest } from "@/lib/errors";
 import { createBanner, deleteBanner, updateBanner, type BannerInput } from "@/server/queries/banners";
 import { markTransferred } from "@/server/queries/refunds";
 import { setAffiliateStatus, updateAffiliateSlug } from "@/server/queries/affiliates";
@@ -65,15 +74,28 @@ function variantsFrom(form: FormData): VariantInput[] {
     color: String(form.getAll("color")[i] || ""),
     size: String(form.getAll("size")[i] || ""),
     priceOverride: form.getAll("priceOverride")[i] ? Number(form.getAll("priceOverride")[i]) : null,
+    compareAtPriceOverride: form.getAll("compareAtPriceOverride")[i] ? Number(form.getAll("compareAtPriceOverride")[i]) : null,
     weightGram: null,
     stockOnHand: Number(form.getAll("stock")[i] || 0),
   })).filter((v) => v.sku && v.color && v.size);
+}
+
+function assertProductPrices(input: ProductInput, variants: VariantInput[]) {
+  const productErr = validateComparePrice(input.basePrice, input.comparePrice);
+  if (productErr) throw badRequest(productErr, "PRICE");
+  for (const variant of variants) {
+    const selling = variant.priceOverride ?? input.basePrice;
+    const compare = variant.compareAtPriceOverride ?? input.comparePrice;
+    const err = validateComparePrice(selling, compare);
+    if (err) throw badRequest(`${err} (${variant.color} / ${variant.size})`, "PRICE");
+  }
 }
 
 export async function saveProduct(form: FormData) {
   await adminId();
   const input = productFrom(form);
   const variants = variantsFrom(form);
+  assertProductPrices(input, variants);
   const id = Number(form.get("id") || 0);
   const productId = await tx(async (t) => {
     const pid = id ? (await updateProduct(id, input, t), id) : await insertProduct(input, t);
@@ -140,8 +162,8 @@ function voucherFrom(form: FormData): VoucherInput {
     minPurchase: Number(form.get("min") || 0),
     quotaTotal: form.get("quota") ? Number(form.get("quota")) : null,
     perCustomerLimit: Number(form.get("limit") || 1),
-    startsAt: null,
-    endsAt: null,
+    startsAt: parseWibDateTime(String(form.get("starts") || "")),
+    endsAt: parseWibDateTime(String(form.get("ends") || "")),
     isPublic: form.get("public") === "on",
     isActive: form.get("active") === "on",
   };
@@ -161,6 +183,111 @@ export async function disableVoucher(form: FormData) {
   await adminId();
   await softDeleteVoucher(Number(form.get("id")));
   await dropShopCache();
+}
+
+export async function toggleVoucher(form: FormData) {
+  await adminId();
+  await setVoucherActive(Number(form.get("id")), form.get("active") === "1");
+  await dropShopCache();
+  revalidatePath("/admin/voucher");
+}
+
+function csvOrNull(values: string[]): string | null {
+  const clean = values.map((v) => v.trim()).filter(Boolean);
+  return clean.length ? clean.join(",") : null;
+}
+
+function freeShippingFrom(form: FormData): FreeShippingRuleInput {
+  const provinces = form.getAll("province").map(String).filter(Boolean);
+  const categories = form.getAll("categoryId").map(Number).filter((n) => n > 0);
+  const sale = String(form.get("saleType") || "all");
+  return {
+    name: String(form.get("name") || "").trim(),
+    description: String(form.get("description") || "") || null,
+    minPurchase: Number(form.get("min") || 0),
+    maxSubsidy: form.get("maxSubsidy") ? Number(form.get("maxSubsidy")) : null,
+    targetProvinces: provinces.length ? provinces : null,
+    applicableCouriers: csvOrNull(form.getAll("courier").map(String)),
+    applicableSaleTypes: sale === "ready" || sale === "preorder" ? sale : "all",
+    applicableCategoryIds: categories.length ? categories : null,
+    stackableWithVoucher: form.get("stackable") === "on",
+    priority: Number(form.get("priority") || 100),
+    startsAt: parseWibDateTime(String(form.get("starts") || "")),
+    endsAt: parseWibDateTime(String(form.get("ends") || "")),
+    isActive: form.get("active") === "on",
+  };
+}
+
+export async function saveFreeShippingRule(form: FormData) {
+  await adminId();
+  const input = freeShippingFrom(form);
+  if (!input.name) throw badRequest("Nama promo wajib diisi");
+  const id = Number(form.get("id") || 0);
+  if (id) await updateFreeShippingRule(id, input);
+  else await createFreeShippingRule(input);
+  await dropShopCache([CACHE_KEYS.shippingCost]);
+  redirect("/admin/gratis-ongkir");
+}
+
+export async function toggleFreeShippingRule(form: FormData) {
+  await adminId();
+  await setFreeShippingRuleActive(Number(form.get("id")), form.get("active") === "1");
+  await dropShopCache([CACHE_KEYS.shippingCost]);
+  revalidatePath("/admin/gratis-ongkir");
+}
+
+export async function removeFreeShippingRule(form: FormData) {
+  await adminId();
+  await softDeleteFreeShippingRule(Number(form.get("id")));
+  await dropShopCache([CACHE_KEYS.shippingCost]);
+  revalidatePath("/admin/gratis-ongkir");
+}
+
+function pricePromoFrom(form: FormData): PricePromoInput {
+  const scope = String(form.get("scope") || "all");
+  const startsAt = parseWibDateTime(String(form.get("starts") || ""));
+  const endsAt = parseWibDateTime(String(form.get("ends") || ""));
+  if (!startsAt || !endsAt) throw badRequest("Jadwal mulai dan selesai wajib diisi");
+  return {
+    name: String(form.get("name") || "").trim(),
+    badgeLabel: String(form.get("badge") || "") || null,
+    discountType: form.get("type") === "fixed" ? "fixed" : "percent",
+    discountValue: Number(form.get("value") || 0),
+    maxDiscount: form.get("max") ? Number(form.get("max")) : null,
+    scopeType: scope === "categories" || scope === "products" ? scope : "all",
+    startsAt,
+    endsAt,
+    priority: Number(form.get("priority") || 100),
+    isActive: form.get("active") === "on",
+    categoryIds: form.getAll("categoryId").map(Number).filter((n) => n > 0),
+    productIds: form.getAll("productId").map(Number).filter((n) => n > 0),
+  };
+}
+
+export async function savePricePromo(form: FormData) {
+  await adminId();
+  const input = pricePromoFrom(form);
+  if (!input.name) throw badRequest("Nama promo wajib diisi");
+  if (input.discountValue <= 0) throw badRequest("Nilai diskon harus lebih dari 0");
+  const id = Number(form.get("id") || 0);
+  if (id) await updatePricePromo(id, input);
+  else await createPricePromo(input);
+  await dropShopCache();
+  redirect("/admin/promo-harga");
+}
+
+export async function togglePricePromo(form: FormData) {
+  await adminId();
+  await setPricePromoActive(Number(form.get("id")), form.get("active") === "1");
+  await dropShopCache();
+  revalidatePath("/admin/promo-harga");
+}
+
+export async function removePricePromo(form: FormData) {
+  await adminId();
+  await softDeletePricePromo(Number(form.get("id")));
+  await dropShopCache();
+  revalidatePath("/admin/promo-harga");
 }
 
 function bannerFrom(form: FormData): BannerInput {

@@ -8,7 +8,7 @@
     "start": "next start",
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
-    "test": "tsx --test lib/orchestrator-webhook.test.ts lib/no-ongkir.test.ts lib/midtrans-items.test.ts",
+    "test": "tsx --test lib/orchestrator-webhook.test.ts lib/no-ongkir.test.ts lib/midtrans-items.test.ts lib/free-shipping.test.ts lib/pricing.test.ts",
     "db:new": "drizzle-kit generate --custom --name",
     "db:migrate": "drizzle-kit migrate",
     "db:seed": "tsx scripts/seed.ts",

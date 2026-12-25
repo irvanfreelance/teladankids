@@ -8,18 +8,28 @@ import {
 } from "@/server/queries/products";
 import { listProductReviews } from "@/server/queries/reviews";
 import { listPublicVouchers } from "@/server/queries/vouchers";
+import { applyCardPricing, applyDetailPricing, livePromos } from "@/server/services/pricing.service";
 
 const hash = (o: unknown) => createHash("sha1").update(JSON.stringify(o)).digest("hex").slice(0, 16);
 
 // Semua kunci katalog diawali "products:" agar dapat dihapus sekaligus saat admin menyimpan.
-export const getProductList = (f: ProductFilter) =>
-  cached(`products:list:${hash(f)}`, TTL.products, () => listProducts(f));
+export async function getProductList(f: ProductFilter) {
+  const data = await cached(`products:list:${hash(f)}`, TTL.products, () => listProducts(f));
+  const promos = await livePromos();
+  return { ...data, items: data.items.map((item) => applyCardPricing(item, promos)) };
+}
 
-export const getProduct = (slug: string) =>
-  cached(`products:detail:${slug}`, TTL.products, () => getProductBySlug(slug));
+export async function getProduct(slug: string) {
+  const product = await cached(`products:detail:${slug}`, TTL.products, () => getProductBySlug(slug));
+  if (!product) return null;
+  return applyDetailPricing(product, await livePromos());
+}
 
-export const getRelated = (productId: number, categorySlug: string) =>
-  cached(`products:related:${productId}`, TTL.products, () => listRelated(productId, categorySlug));
+export async function getRelated(productId: number, categorySlug: string) {
+  const items = await cached(`products:related:${productId}`, TTL.products, () => listRelated(productId, categorySlug));
+  const promos = await livePromos();
+  return items.map((item) => applyCardPricing(item, promos));
+}
 
 export const getReviews = (productId: number) =>
   cached(`products:reviews:${productId}`, TTL.products, () => listProductReviews(productId));
@@ -31,7 +41,7 @@ export const getBanners = () => cached("products:banners", TTL.products, () => l
 export const getPublicVouchers = () => cached("products:vouchers", TTL.products, () => listPublicVouchers());
 
 export async function getHome() {
-  return cached("products:home", TTL.products, async () => {
+  const home = await cached("products:home", TTL.products, async () => {
     const [popular, newest, po] = await Promise.all([
       listProducts({ sort: "popular", limit: 8 }),
       listProducts({ sort: "newest", limit: 8 }),
@@ -43,4 +53,10 @@ export async function getHome() {
       preorder: po.items.filter((p) => p.poOpen),
     };
   });
+  const promos = await livePromos();
+  return {
+    popular: home.popular.map((item) => applyCardPricing(item, promos)),
+    newest: home.newest.map((item) => applyCardPricing(item, promos)),
+    preorder: home.preorder.map((item) => applyCardPricing(item, promos)),
+  };
 }

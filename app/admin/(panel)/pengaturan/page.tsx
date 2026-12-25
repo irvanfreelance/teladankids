@@ -39,7 +39,17 @@ export default async function SettingsPage() {
         ))}
       </div>
       <p className="mb-3 text-sm"><Link className="font-bold text-primary" href="/admin/pembayaran">Atur metode bayar</Link></p>
-      <Field label="Gratis ongkir di atas (Rp)"><Input name="freeShip" type="number" defaultValue={s.freeShippingThreshold ?? ""} /></Field>
+      <div className="mb-3 rounded-theme-sm border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+        <p className="font-bold">Gratis ongkir</p>
+        <p className="mt-1">
+          Kelola aturan lengkap di{" "}
+          <Link className="font-bold text-primary underline" href="/admin/gratis-ongkir">Gratis Ongkir</Link>.
+          Ambang di bawah hanya menjadi cadangan jika belum ada aturan aktif, supaya tidak ada dua pengaturan yang saling bertabrakan.
+        </p>
+      </div>
+      <Field label="Cadangan gratis ongkir di atas (Rp)" hint="Dipakai hanya jika belum ada aturan di menu Gratis Ongkir.">
+        <Input name="freeShip" type="number" defaultValue={s.freeShippingThreshold ?? ""} />
+      </Field>
       <Field label="Batas bayar (menit)"><Input name="expiry" type="number" defaultValue={s.orderExpiryMinutes} /></Field>
       <label className="mb-2 flex gap-2 text-sm"><input type="checkbox" name="aff" defaultChecked={s.affiliateEnabled} /> Affiliate aktif</label>
       <Field label="Masa cookie affiliate (hari)"><Input name="cookieDays" type="number" defaultValue={s.affiliateCookieDays} /></Field>

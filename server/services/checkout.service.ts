@@ -3,6 +3,8 @@ import { tx } from "@/server/db/client";
 import { AppError, conflict } from "@/lib/errors";
 import { getSettings } from "@/server/queries/settings";
 import { getVariantsForCart } from "@/server/queries/products";
+import { priceCartVariants } from "@/server/services/pricing.service";
+import { evaluateCartFreeShipping, pickShippingDiscount } from "@/server/services/free-shipping.service";
 import { claimVoucherQuota, countCustomerUsage, getVoucherById, recordVoucherUsage } from "@/server/queries/vouchers";
 import { getArea } from "@/server/queries/shipping";
 import { getCartById, markCartConverted } from "@/server/queries/carts";
@@ -48,7 +50,7 @@ export async function placeOrder(input: CheckoutInput) {
   if (!area) throw new AppError(404, "NOT_FOUND", "Wilayah tidak ditemukan");
 
   const ids = input.items.map((i) => i.variantId);
-  const variants = await getVariantsForCart(ids);
+  const variants = await priceCartVariants(await getVariantsForCart(ids));
   const byId = new Map(variants.map((v) => [v.variantId, v]));
   const lines = input.items.map((i) => {
     const v = byId.get(i.variantId);
@@ -78,14 +80,12 @@ export async function placeOrder(input: CheckoutInput) {
     if (!input.noOngkir) throw e;
     rate = { courier: input.courier, courierName: input.courier.toUpperCase(), service: input.service, cost: 0 };
   }
-  let shipping = rate.cost;
-  if (settings.freeShippingThreshold && subtotal >= settings.freeShippingThreshold) shipping = 0;
-  if (input.noOngkir) shipping = 0;
-
+  const originalShipping = input.noOngkir ? 0 : rate.cost;
   let voucherId: number | null = null;
   let voucherCode: string | null = null;
   let discount = 0;
-  let shippingDiscount = 0;
+  let voucherShippingDiscount = 0;
+  let voucherType: string | null = null;
   const source = input.cartId ? await getCartById(input.cartId) : null;
   if (source && input.customerId && source.customerId && source.customerId !== input.customerId) {
     throw new AppError(403, "FORBIDDEN", "Keranjang bukan milik Anda");
@@ -98,15 +98,30 @@ export async function placeOrder(input: CheckoutInput) {
           if (used >= voucher.perCustomerLimit) throw conflict("VOUCHER", "Batas pemakaian voucher sudah tercapai");
         }
         if (subtotal < voucher.minPurchase) throw conflict("VOUCHER", `Minimal belanja Rp${voucher.minPurchase.toLocaleString("id-ID")}`);
-        const cut = voucherDiscount(voucher.discountType, voucher.discountValue, voucher.maxDiscount, subtotal, shipping);
+        const cut = voucherDiscount(voucher.discountType, voucher.discountValue, voucher.maxDiscount, subtotal, originalShipping);
         discount = cut.discount;
-        shippingDiscount = cut.shippingDiscount;
+        voucherShippingDiscount = cut.shippingDiscount;
         voucherId = voucher.id;
         voucherCode = voucher.code;
+        voucherType = voucher.discountType;
       }
   }
 
-  const grand = Math.max(0, subtotal - discount + shipping - shippingDiscount);
+  const productVoucherApplied = Boolean(voucherType && voucherType !== "free_shipping");
+  const shippingEval = input.noOngkir
+    ? { match: null, subsidy: 0, progress: null }
+    : await evaluateCartFreeShipping({
+        subtotal,
+        items: lines.map((l) => ({ saleType: l.saleType, categoryId: l.categoryId })),
+        province: area.province,
+        courierCode: rate.courier,
+        courierService: rate.service,
+        productVoucherApplied,
+        shippingCost: originalShipping,
+      });
+  const shippingDiscount = input.noOngkir ? 0 : pickShippingDiscount(shippingEval.subsidy, voucherShippingDiscount, originalShipping);
+  const appliedRule = shippingEval.match && shippingEval.subsidy >= voucherShippingDiscount ? shippingEval.match.rule : null;
+  const grand = Math.max(0, subtotal - discount + originalShipping - shippingDiscount);
   const phone = normalizePhone(input.phone);
   const hasPreorder = lines[0]?.saleType === "preorder";
   const poDates = lines.map((l) => l.poEstShipDate).filter(Boolean) as string[];
@@ -128,12 +143,14 @@ export async function placeOrder(input: CheckoutInput) {
       courierCode: rate.courier,
       courierService: rate.service,
       courierLabel: `${rate.courierName} ${rate.service}`,
-      shippingCost: input.noOngkir ? 0 : rate.cost,
+      shippingCost: originalShipping,
       voucherId,
       voucherCode,
       subtotal,
       discountTotal: discount,
       shippingDiscount,
+      freeShippingRuleId: appliedRule && appliedRule.id > 0 ? appliedRule.id : null,
+      freeShippingRuleName: appliedRule ? appliedRule.name : null,
       grandTotal: grand,
       totalWeightGram: weight,
       hasPreorder,
@@ -178,9 +195,12 @@ export async function placeOrder(input: CheckoutInput) {
     if (voucherId) {
       const claimed = await claimVoucherQuota(voucherId, t);
       if (!claimed) throw conflict("VOUCHER", "Kuota voucher habis");
-      await recordVoucherUsage(voucherId, created.id, input.customerId, discount + shippingDiscount, t);
+      const voucherShipUsed = voucherShippingDiscount > 0 && voucherShippingDiscount >= (shippingEval.subsidy ?? 0)
+        ? Math.min(voucherShippingDiscount, shippingDiscount)
+        : 0;
+      await recordVoucherUsage(voucherId, created.id, input.customerId, discount + voucherShipUsed, t);
     }
-    await insertShipment(created.id, rate.courier, rate.service, shipping, t);
+    await insertShipment(created.id, rate.courier, rate.service, originalShipping, t);
     await addHistory({ orderId: created.id, from: null, to: "unpaid", actor: input.customerId ? "customer" : "system", customerId: input.customerId, note: "Pesanan dibuat" }, t);
     if (input.cartId) await markCartConverted(input.cartId, t);
     return created;

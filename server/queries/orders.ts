@@ -41,6 +41,8 @@ export interface Order {
   subtotal: number;
   discountTotal: number;
   shippingDiscount: number;
+  freeShippingRuleId: number | null;
+  freeShippingRuleName: string | null;
   grandTotal: number;
   totalWeightGram: number;
   hasPreorder: boolean;
@@ -61,7 +63,7 @@ export interface Order {
 const ORDER_COLS = `o.id, o.order_number, o.customer_id, o.guest_name, o.guest_email, o.guest_phone, o.status,
   o.ship_recipient_name, o.ship_phone, o.ship_address_line, o.ship_area_id, o.ship_city, o.ship_postal_code,
   o.courier_code, o.courier_service, o.courier_label, o.shipping_cost, o.voucher_code, o.subtotal, o.discount_total,
-  o.shipping_discount, o.grand_total, o.total_weight_gram, o.has_preorder, to_char(o.po_est_ship_date,'YYYY-MM-DD') AS po_est_ship_date,
+  o.shipping_discount, o.free_shipping_rule_id, o.free_shipping_rule_name, o.grand_total, o.total_weight_gram, o.has_preorder, to_char(o.po_est_ship_date,'YYYY-MM-DD') AS po_est_ship_date,
   o.customer_note, o.cancel_reason, o.expires_at, o.paid_at, o.packing_at, o.shipped_at, o.completed_at, o.created_at,
   (SELECT waybill_id FROM shipments s WHERE s.order_id = o.id ORDER BY s.id DESC LIMIT 1) AS waybill,
   (SELECT CASE WHEN p.bank IS NOT NULL AND p.bank <> '' THEN upper(p.bank) || ' (' || p.payment_type || ')' ELSE upper(p.payment_type) END FROM payments p WHERE p.order_id = o.id ORDER BY p.id DESC LIMIT 1) AS payment_method`;
@@ -108,6 +110,8 @@ function mapOrder(r: Row, items: OrderItem[]): Order {
     subtotal: n(r.subtotal),
     discountTotal: n(r.discount_total),
     shippingDiscount: n(r.shipping_discount),
+    freeShippingRuleId: nn(r.free_shipping_rule_id),
+    freeShippingRuleName: (r.free_shipping_rule_name as string) ?? null,
     grandTotal: n(r.grand_total),
     totalWeightGram: n(r.total_weight_gram),
     hasPreorder: Boolean(r.has_preorder),
@@ -246,6 +250,8 @@ export interface NewOrder {
   subtotal: number;
   discountTotal: number;
   shippingDiscount: number;
+  freeShippingRuleId: number | null;
+  freeShippingRuleName: string | null;
   grandTotal: number;
   totalWeightGram: number;
   hasPreorder: boolean;
@@ -263,17 +269,19 @@ export async function insertOrder(o: NewOrder, exec: Db): Promise<{ id: number; 
        order_number, customer_id, guest_name, guest_email, guest_phone, status,
        ship_recipient_name, ship_phone, ship_address_line, ship_area_id, ship_city, ship_postal_code,
        courier_code, courier_service, courier_label, shipping_cost, voucher_id, voucher_code,
-       subtotal, discount_total, shipping_discount, grand_total, total_weight_gram, has_preorder, po_est_ship_date,
+       subtotal, discount_total, shipping_discount, free_shipping_rule_id, free_shipping_rule_name,
+       grand_total, total_weight_gram, has_preorder, po_est_ship_date,
        affiliate_id, affiliate_ref_slug, affiliate_click_id, customer_note, expires_at
      ) VALUES (
        'TK-' || to_char(now() AT TIME ZONE 'Asia/Jakarta', 'YYYYMMDD') || '-' || lpad(nextval('order_number_seq')::text, 6, '0'),
-       $1,$2,$3,$4,'unpaid',$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,
-       now() + ($28 || ' minutes')::interval
+       $1,$2,$3,$4,'unpaid',$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29,
+       now() + ($30 || ' minutes')::interval
      ) RETURNING id, order_number`,
     [
       o.customerId, o.guestName, o.guestEmail, o.guestPhone, o.shipRecipientName, o.shipPhone, o.shipAddressLine,
       o.shipAreaId, o.shipCity, o.shipPostalCode, o.courierCode, o.courierService, o.courierLabel, o.shippingCost,
-      o.voucherId, o.voucherCode, o.subtotal, o.discountTotal, o.shippingDiscount, o.grandTotal, o.totalWeightGram,
+      o.voucherId, o.voucherCode, o.subtotal, o.discountTotal, o.shippingDiscount, o.freeShippingRuleId, o.freeShippingRuleName,
+      o.grandTotal, o.totalWeightGram,
       o.hasPreorder, o.poEstShipDate, o.affiliateId, o.affiliateRefSlug, o.affiliateClickId, o.customerNote,
       String(o.expiresAtMinutes),
     ],

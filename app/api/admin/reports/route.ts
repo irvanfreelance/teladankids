@@ -26,6 +26,7 @@ export async function GET(req: Request) {
     sheet.addRow([]);
     sheet.addRow(["Omzet", report.summary.omzet]);
     sheet.addRow(["Ongkir", report.summary.shipping]);
+    sheet.addRow(["Total Subsidi Ongkir", report.summary.shippingSubsidy]);
     sheet.addRow(["Diskon", report.summary.discount]);
     sheet.addRow(["Jumlah pesanan", report.summary.count]);
     sheet.addRow(["Rata-rata", report.average]);
@@ -41,6 +42,7 @@ export async function GET(req: Request) {
     `Laporan ${from} s.d. ${to}`,
     `Omzet ${rp(report.summary.omzet)}`,
     `Ongkir ${rp(report.summary.shipping)}`,
+    `Total Subsidi Ongkir ${rp(report.summary.shippingSubsidy)}`,
     `Diskon ${rp(report.summary.discount)}`,
     `Pesanan ${report.summary.count}`,
     `Rata-rata ${rp(report.average)}`,

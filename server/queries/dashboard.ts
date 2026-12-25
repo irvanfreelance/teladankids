@@ -69,10 +69,11 @@ export async function salesReport(from: string, to: string, exec: Db = db) {
     (a, i) => ({
       omzet: a.omzet + i.grandTotal,
       shipping: a.shipping + i.shipping,
-      discount: a.discount + i.discount + i.shippingDiscount,
+      discount: a.discount + i.discount,
+      shippingSubsidy: a.shippingSubsidy + i.shippingDiscount,
       count: a.count + 1,
     }),
-    { omzet: 0, shipping: 0, discount: 0, count: 0 },
+    { omzet: 0, shipping: 0, discount: 0, shippingSubsidy: 0, count: 0 },
   );
   return { items, summary, average: summary.count ? Math.round(summary.omzet / summary.count) : 0 };
 }
