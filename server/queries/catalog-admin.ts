@@ -58,6 +58,7 @@ export interface VariantInput {
   color: string;
   size: string;
   priceOverride: number | null;
+  compareAtPriceOverride: number | null;
   weightGram: number | null;
   stockOnHand: number;
 }
@@ -68,16 +69,16 @@ export async function saveVariants(productId: number, variants: VariantInput[], 
     const stock = saleType === "preorder" ? 0 : v.stockOnHand;
     if (v.id) {
       await exec.query(
-        `UPDATE product_variants SET sku=$2, color=$3, size=$4, price_override=$5, weight_gram=$6, stock_on_hand=$7, sort_order=$8, deleted_at=NULL
-         WHERE id=$1 AND product_id=$9`,
-        [v.id, v.sku, v.color, v.size, v.priceOverride, v.weightGram, stock, index, productId],
+        `UPDATE product_variants SET sku=$2, color=$3, size=$4, price_override=$5, compare_at_price_override=$6, weight_gram=$7, stock_on_hand=$8, sort_order=$9, deleted_at=NULL
+         WHERE id=$1 AND product_id=$10`,
+        [v.id, v.sku, v.color, v.size, v.priceOverride, v.compareAtPriceOverride, v.weightGram, stock, index, productId],
       );
       keep.push(v.id);
     } else {
       const rows = await exec.query(
-        `INSERT INTO product_variants (product_id, sku, color, size, price_override, weight_gram, stock_on_hand, sort_order)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id`,
-        [productId, v.sku, v.color, v.size, v.priceOverride, v.weightGram, stock, index],
+        `INSERT INTO product_variants (product_id, sku, color, size, price_override, compare_at_price_override, weight_gram, stock_on_hand, sort_order)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id`,
+        [productId, v.sku, v.color, v.size, v.priceOverride, v.compareAtPriceOverride, v.weightGram, stock, index],
       );
       keep.push(n(rows[0].id));
     }
@@ -104,8 +105,8 @@ export async function deleteImage(id: number, productId: number, exec: Db = db):
 
 export async function listAdminProducts(exec: Db = db) {
   const rows = await exec.query(
-    `SELECT p.id, p.name, p.slug, p.status, p.sale_type, p.base_price, p.po_close_at, p.po_quota, p.po_ordered_count,
-            c.name AS category
+    `SELECT p.id, p.name, p.slug, p.status, p.sale_type, p.base_price, p.compare_at_price, p.category_id,
+            p.po_close_at, p.po_quota, p.po_ordered_count, c.name AS category
      FROM products p JOIN categories c ON c.id = p.category_id
      WHERE p.deleted_at IS NULL ORDER BY p.updated_at DESC LIMIT 200`,
   );
@@ -116,6 +117,8 @@ export async function listAdminProducts(exec: Db = db) {
     status: String(r.status),
     saleType: String(r.sale_type),
     basePrice: n(r.base_price),
+    comparePrice: r.compare_at_price == null ? null : n(r.compare_at_price),
+    categoryId: n(r.category_id),
     poCloseAt: r.po_close_at ? String(r.po_close_at) : null,
     poQuota: r.po_quota == null ? null : n(r.po_quota),
     poOrdered: n(r.po_ordered_count),

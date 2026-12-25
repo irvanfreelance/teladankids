@@ -6,6 +6,7 @@ import { MessageCircle, ShoppingCart } from "lucide-react";
 import { SafeImg } from "@/components/ui/safe-img";
 import { rp } from "@/lib/money";
 import { withNoOngkir } from "@/lib/no-ongkir";
+import { PromoCountdown } from "@/components/shop/promo-countdown";
 import type { ProductDetail } from "@/server/queries/products";
 
 export function BuyBox({ product, wa, noOngkir = false }: { product: ProductDetail; wa?: string; noOngkir?: boolean }) {
@@ -22,10 +23,12 @@ export function BuyBox({ product, wa, noOngkir = false }: { product: ProductDeta
 
   const variant = product.variants.find((v) => v.color === color && v.size === size);
   const price = (variant?.price ?? product.basePrice) || 0;
+  const comparePrice = variant?.comparePrice ?? product.comparePrice;
+  const promo = variant?.activePromo ?? product.activePromo;
   const closed = product.saleType === "preorder" && !product.poOpen;
   const disc =
-    product.comparePrice && product.comparePrice > price
-      ? Math.round((1 - price / product.comparePrice) * 100)
+    comparePrice && comparePrice > price
+      ? Math.round((1 - price / comparePrice) * 100)
       : 0;
 
   async function add(to: "/keranjang" | "/checkout") {
@@ -54,15 +57,20 @@ export function BuyBox({ product, wa, noOngkir = false }: { product: ProductDeta
       <div className="bg-white p-3">
         <div className="flex items-baseline gap-2">
           <b className="text-2xl text-secondary">{rp(price)}</b>
-          {product.comparePrice && product.comparePrice > price && (
+          {comparePrice && comparePrice > price && (
             <>
-              <s className="text-sm text-gray-400">{rp(product.comparePrice)}</s>
+              <s className="text-sm text-gray-400">{rp(comparePrice)}</s>
               <span className="rounded bg-secondary-soft px-1.5 text-xs font-bold text-secondary">
                 -{disc}%
               </span>
             </>
           )}
         </div>
+        {promo && (
+          <div className="mt-2">
+            <PromoCountdown endsAt={promo.endsAt} label={promo.badgeLabel || promo.name} />
+          </div>
+        )}
         {msg && <p className="mt-2 text-xs font-semibold text-primary">{msg}</p>}
       </div>
 
@@ -137,6 +145,13 @@ export function BuyBox({ product, wa, noOngkir = false }: { product: ProductDeta
                 />
                 <div>
                   <b className="text-lg text-secondary">{rp(price)}</b>
+                  {comparePrice && comparePrice > price && (
+                    <div className="flex items-center gap-1.5">
+                      <s className="text-xs text-gray-400">{rp(comparePrice)}</s>
+                      <span className="text-xs font-bold text-secondary">-{disc}%</span>
+                    </div>
+                  )}
+                  {promo && <PromoCountdown endsAt={promo.endsAt} label={promo.badgeLabel || promo.name} />}
                   <div className="text-sm text-gray-500">
                     {product.saleType === "preorder"
                       ? `Kuota PO tersisa: ${product.poQuota ? Math.max(0, product.poQuota - product.poOrderedCount) : "tanpa batas"}`

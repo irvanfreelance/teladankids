@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/fields";
 import { rp } from "@/lib/money";
+import { FreeShippingBar } from "@/components/shop/free-shipping-bar";
 
 interface Area { id: number; label: string }
 interface SavedAddress {
@@ -22,7 +23,9 @@ interface AccountInfo {
   user: { name: string; email: string; phone: string } | null;
   addresses: SavedAddress[];
 }
-interface Rate { courier: string; courierName: string; service: string; description: string; cost: number; etd: string }
+interface Rate { courier: string; courierName: string; service: string; description: string; cost: number; originalCost?: number; shippingDiscount?: number; etd: string }
+interface CartLine { productName: string; quantity: number; price: number; comparePrice: number | null; lineTotal: number }
+interface FreeShippingInfo { message: string | null; progressPct: number }
 interface Method {
   code: string;
   name: string;
@@ -41,6 +44,10 @@ export function CheckoutForm({ noOngkir }: { noOngkir: boolean }) {
   const router = useRouter();
   const [weight, setWeight] = useState(200);
   const [subtotal, setSubtotal] = useState(0);
+  const [discount, setDiscount] = useState(0);
+  const [savings, setSavings] = useState(0);
+  const [cartLines, setCartLines] = useState<CartLine[]>([]);
+  const [freeShipping, setFreeShipping] = useState<FreeShippingInfo | null>(null);
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
@@ -91,7 +98,7 @@ export function CheckoutForm({ noOngkir }: { noOngkir: boolean }) {
   }
 
   function applyRates(data: Rate[], preferredPick?: string) {
-    const nextRates = noOngkir ? data.map((r) => ({ ...r, cost: 0 })) : data;
+    const nextRates = noOngkir ? data.map((r) => ({ ...r, originalCost: r.originalCost ?? r.cost, cost: 0, shippingDiscount: r.originalCost ?? r.cost })) : data;
     setRates(nextRates);
     const nextPick = preferredPick && nextRates.some((r) => `${r.courier}|${r.service}` === preferredPick)
       ? preferredPick
@@ -106,6 +113,9 @@ export function CheckoutForm({ noOngkir }: { noOngkir: boolean }) {
       if (cancelled) return;
       setWeight(d.weight || 200);
       setSubtotal(d.subtotal || 0);
+      setSavings(d.savings || 0);
+      setCartLines(d.lines ?? []);
+      setFreeShipping(d.freeShipping ?? null);
     });
     void fetch("/api/payments/methods").then((r) => r.json()).then((d) => {
       if (cancelled || !Array.isArray(d)) return;
@@ -198,7 +208,19 @@ export function CheckoutForm({ noOngkir }: { noOngkir: boolean }) {
       const data = await res.json();
       if (!res.ok || !Array.isArray(data) || data.length === 0) {
         if (noOngkir) {
-          const nextPick = applyRates(TEST_RATES, preferredPick);
+          let quoted = TEST_RATES;
+          try {
+            const quoteRes = await fetch("/api/checkout/quote", {
+              method: "POST",
+              headers: { "content-type": "application/json" },
+              body: JSON.stringify({ areaId: area.id, noOngkir: true }),
+            });
+            const quote = await quoteRes.json();
+            if (quoteRes.ok && Array.isArray(quote.rates) && quote.rates.length) quoted = quote.rates;
+          } catch {
+            // tetap pakai tarif uji
+          }
+          const nextPick = applyRates(quoted, preferredPick);
           saveToStorage({ selectedArea: area, pick: nextPick });
           return;
         }
@@ -207,7 +229,23 @@ export function CheckoutForm({ noOngkir }: { noOngkir: boolean }) {
         setMsg(data.error?.message ?? "Ongkir gagal dimuat");
         return;
       }
-      const nextPick = applyRates(data, preferredPick);
+      let quoted = data as Rate[];
+      try {
+        const quoteRes = await fetch("/api/checkout/quote", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ areaId: area.id, noOngkir }),
+        });
+        const quote = await quoteRes.json();
+        if (quoteRes.ok && Array.isArray(quote.rates) && quote.rates.length) {
+          quoted = quote.rates;
+          setDiscount(quote.discount || 0);
+          setFreeShipping(quote.freeShipping ?? null);
+        }
+      } catch {
+        // tetap pakai tarif asli jika kuotasi subsidi gagal
+      }
+      const nextPick = applyRates(quoted, preferredPick);
       saveToStorage({ selectedArea: area, pick: nextPick });
     } catch {
       if (noOngkir) {
@@ -279,9 +317,11 @@ export function CheckoutForm({ noOngkir }: { noOngkir: boolean }) {
 
   const chosenRate = rates.find((r) => `${r.courier}|${r.service}` === pick);
   const chosenMethod = methods.find((m) => m.code === pay);
-  const shippingCost = noOngkir ? 0 : (chosenRate?.cost ?? 0);
-  const adminFee = chosenMethod ? chosenMethod.adminFeeFlat + Math.floor(((subtotal + shippingCost) * chosenMethod.adminFeePct) / 100) : 0;
-  const grandTotal = subtotal + shippingCost + adminFee;
+  const originalShipping = noOngkir ? (chosenRate?.originalCost ?? 0) : (chosenRate?.originalCost ?? chosenRate?.cost ?? 0);
+  const shippingDiscount = noOngkir ? originalShipping : (chosenRate?.shippingDiscount ?? 0);
+  const shippingCost = Math.max(0, originalShipping - shippingDiscount);
+  const adminFee = chosenMethod ? chosenMethod.adminFeeFlat + Math.floor(((subtotal - discount + shippingCost) * chosenMethod.adminFeePct) / 100) : 0;
+  const grandTotal = Math.max(0, subtotal - discount + originalShipping - shippingDiscount + adminFee);
   const showShippingAmount = noOngkir ? Boolean(selectedArea) : Boolean(chosenRate);
 
   return (
@@ -292,6 +332,11 @@ export function CheckoutForm({ noOngkir }: { noOngkir: boolean }) {
           <p className="mt-1 inline-flex rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-bold text-amber-800">
             Testing: Gratis Ongkir (no_ongkir=1)
           </p>
+        )}
+        {!noOngkir && (
+          <div className="mt-2">
+            <FreeShippingBar message={freeShipping?.message} progressPct={freeShipping?.progressPct ?? 0} />
+          </div>
         )}
         <p className="mt-0.5 text-xs text-gray-500">
           Subtotal {rp(subtotal)}.{" "}
@@ -432,7 +477,16 @@ export function CheckoutForm({ noOngkir }: { noOngkir: boolean }) {
                       {r.etd && <span className="block text-xs text-gray-500">Estimasi {r.etd}</span>}
                     </span>
                   </span>
-                  <span className="font-extrabold text-secondary">{rp(noOngkir ? 0 : r.cost)}</span>
+                  <span className="text-right font-extrabold text-secondary">
+                    {(r.shippingDiscount ?? 0) > 0 && (r.originalCost ?? r.cost) > 0 ? (
+                      <>
+                        <s className="mr-1 text-xs font-normal text-gray-400">{rp(r.originalCost ?? r.cost)}</s>
+                        {r.cost === 0 ? "Gratis" : rp(r.cost)}
+                      </>
+                    ) : (
+                      rp(noOngkir ? 0 : r.cost)
+                    )}
+                  </span>
                 </label>
               );
             })}
@@ -478,14 +532,43 @@ export function CheckoutForm({ noOngkir }: { noOngkir: boolean }) {
       <section className="rounded-theme border border-gray-100 bg-white p-4 text-sm shadow-xs">
         <h2 className="mb-2.5 text-sm font-extrabold text-gray-900">Rincian Pembayaran</h2>
         <div className="space-y-1.5 text-gray-600">
+          {cartLines.map((line, i) => (
+            <div key={`${line.productName}-${i}`} className="flex justify-between text-xs">
+              <span className="truncate pr-2">{line.productName} × {line.quantity}</span>
+              <span>
+                {rp(line.lineTotal)}
+                {line.comparePrice && line.comparePrice > line.price && (
+                  <s className="ml-1 text-gray-400">{rp(line.comparePrice * line.quantity)}</s>
+                )}
+              </span>
+            </div>
+          ))}
+          {savings > 0 && (
+            <div className="flex justify-between text-secondary">
+              <span>Kamu hemat</span>
+              <span>{rp(savings)}</span>
+            </div>
+          )}
           <div className="flex justify-between">
             <span>Subtotal Produk</span>
             <span>{rp(subtotal)}</span>
           </div>
+          {discount > 0 && (
+            <div className="flex justify-between">
+              <span>Diskon voucher</span>
+              <span>-{rp(discount)}</span>
+            </div>
+          )}
           <div className="flex justify-between">
-            <span>Ongkos Kirim</span>
-            <span>{showShippingAmount ? rp(shippingCost) : "-"}</span>
+            <span>Ongkir</span>
+            <span>{showShippingAmount ? rp(originalShipping) : "-"}</span>
           </div>
+          {shippingDiscount > 0 && (
+            <div className="flex justify-between text-secondary">
+              <span>Subsidi Gratis Ongkir</span>
+              <span>-{rp(shippingDiscount)}</span>
+            </div>
+          )}
           {adminFee > 0 && (
             <div className="flex justify-between">
               <span>Biaya Layanan</span>
@@ -493,7 +576,7 @@ export function CheckoutForm({ noOngkir }: { noOngkir: boolean }) {
             </div>
           )}
           <div className="flex justify-between border-t border-gray-100 pt-2 text-base font-extrabold text-gray-900">
-            <span>Total Pembayaran</span>
+            <span>Total Bayar</span>
             <span className="text-secondary">{rp(grandTotal)}</span>
           </div>
         </div>
@@ -503,7 +586,7 @@ export function CheckoutForm({ noOngkir }: { noOngkir: boolean }) {
 
       <div className="fbar flex items-center gap-3 border-t border-gray-200 bg-white px-4 py-3 shadow-lg">
         <div className="flex-1">
-          <p className="text-xs text-gray-500">Total Pembayaran</p>
+          <p className="text-xs text-gray-500">Total Bayar</p>
           <p className="text-base font-extrabold text-secondary">{rp(grandTotal)}</p>
         </div>
         <Button disabled={busy} type="submit" className="px-6 py-2.5">

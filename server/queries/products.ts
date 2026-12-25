@@ -2,14 +2,23 @@ import "server-only";
 import { db, type Db, type Row } from "@/server/db/client";
 import { dateOnly, iso, n, nn } from "@/server/db/map";
 
+export interface ActivePromoBadge {
+  id: number;
+  name: string;
+  badgeLabel: string | null;
+  endsAt: string;
+}
+
 export interface ProductCard {
   id: number;
   slug: string;
   name: string;
+  categoryId: number;
   categoryName: string;
   categorySlug: string;
   basePrice: number;
   comparePrice: number | null;
+  activePromo: ActivePromoBadge | null;
   soldCount: number;
   ratingAvg: number;
   reviewCount: number;
@@ -31,9 +40,13 @@ export interface Variant {
   color: string;
   size: string;
   price: number;
+  comparePrice: number | null;
+  priceOverride: number | null;
+  compareAtPriceOverride: number | null;
   weightGram: number;
   available: number;
   sortOrder: number;
+  activePromo: ActivePromoBadge | null;
 }
 
 export interface ProductImage {
@@ -61,7 +74,7 @@ const PO_OPEN_SQL = `(p.sale_type = 'preorder' AND p.po_close_at > now()
   AND (p.po_quota IS NULL OR p.po_quota <= 0 OR p.po_ordered_count < p.po_quota))`;
 
 const CARD_SELECT = `
-  p.id, p.slug, p.name, c.name AS category_name, c.slug AS category_slug, p.base_price, p.compare_at_price,
+  p.id, p.slug, p.name, p.category_id, c.name AS category_name, c.slug AS category_slug, p.base_price, p.compare_at_price,
   p.sold_count, p.rating_avg, p.review_count, p.is_featured, p.sale_type, p.po_close_at,
   to_char(p.po_est_ship_date,'YYYY-MM-DD') AS po_est_ship_date, p.po_quota, p.po_ordered_count, p.created_at,
   ${PO_OPEN_SQL} AS po_open,
@@ -77,10 +90,12 @@ const mapCard = (r: Row): ProductCard => ({
   id: n(r.id),
   slug: String(r.slug),
   name: String(r.name),
+  categoryId: n(r.category_id),
   categoryName: String(r.category_name),
   categorySlug: String(r.category_slug),
   basePrice: n(r.base_price),
   comparePrice: nn(r.compare_at_price),
+  activePromo: null,
   soldCount: n(r.sold_count),
   ratingAvg: n(r.rating_avg),
   reviewCount: n(r.review_count),
@@ -162,7 +177,8 @@ async function loadDetail(where: string, param: unknown, exec: Db): Promise<Prod
   const card = mapCard(r);
   const [vars, imgs] = await Promise.all([
     exec.query(
-      `SELECT id, sku, color, size, COALESCE(price_override, $2::bigint) AS price, COALESCE(weight_gram, $3::int) AS weight_gram,
+      `SELECT id, sku, color, size, price_override, compare_at_price_override,
+              COALESCE(price_override, $2::bigint) AS price, COALESCE(weight_gram, $3::int) AS weight_gram,
               GREATEST(stock_on_hand - stock_reserved, 0) AS available, sort_order
        FROM product_variants WHERE product_id = $1 AND is_active AND deleted_at IS NULL ORDER BY sort_order, id`,
       [card.id, card.basePrice, n(r.weight_gram)],
@@ -192,9 +208,13 @@ async function loadDetail(where: string, param: unknown, exec: Db): Promise<Prod
       color: String(v.color),
       size: String(v.size),
       price: n(v.price),
+      comparePrice: card.comparePrice,
+      priceOverride: nn(v.price_override),
+      compareAtPriceOverride: nn(v.compare_at_price_override),
       weightGram: n(v.weight_gram),
       available: card.saleType === "preorder" ? Math.min(poAvail, 99) : n(v.available),
       sortOrder: n(v.sort_order),
+      activePromo: null,
     })),
     images: imgs.map((i) => ({
       id: n(i.id),
@@ -230,12 +250,20 @@ export async function listRelated(productId: number, categorySlug: string, exec:
 export interface VariantForCart {
   variantId: number;
   productId: number;
+  categoryId: number;
   productSlug: string;
   productName: string;
   color: string;
   size: string;
   sku: string;
   price: number;
+  comparePrice: number | null;
+  regularPrice: number;
+  priceOverride: number | null;
+  compareAtPriceOverride: number | null;
+  productComparePrice: number | null;
+  productBasePrice: number;
+  activePromo: ActivePromoBadge | null;
   weightGram: number;
   available: number;
   imageUrl: string | null;
@@ -251,7 +279,8 @@ export interface VariantForCart {
 export async function getVariantsForCart(ids: number[], exec: Db = db): Promise<VariantForCart[]> {
   if (!ids.length) return [];
   const rows = await exec.query(
-    `SELECT v.id AS variant_id, p.id AS product_id, p.slug, p.name, v.color, v.size, v.sku,
+    `SELECT v.id AS variant_id, p.id AS product_id, p.category_id, p.slug, p.name, v.color, v.size, v.sku,
+            p.base_price, p.compare_at_price, v.price_override, v.compare_at_price_override,
             COALESCE(v.price_override, p.base_price) AS price, COALESCE(v.weight_gram, p.weight_gram) AS weight_gram,
             GREATEST(v.stock_on_hand - v.stock_reserved, 0) AS available,
             COALESCE((SELECT url FROM product_images i WHERE i.variant_id = v.id ORDER BY i.sort_order LIMIT 1),
@@ -267,12 +296,20 @@ export async function getVariantsForCart(ids: number[], exec: Db = db): Promise<
   return rows.map((r) => ({
     variantId: n(r.variant_id),
     productId: n(r.product_id),
+    categoryId: n(r.category_id),
     productSlug: String(r.slug),
     productName: String(r.name),
     color: String(r.color),
     size: String(r.size),
     sku: String(r.sku),
     price: n(r.price),
+    comparePrice: nn(r.compare_at_price_override) ?? nn(r.compare_at_price),
+    regularPrice: n(r.price),
+    priceOverride: nn(r.price_override),
+    compareAtPriceOverride: nn(r.compare_at_price_override),
+    productComparePrice: nn(r.compare_at_price),
+    productBasePrice: n(r.base_price),
+    activePromo: null,
     weightGram: n(r.weight_gram),
     available: n(r.available),
     imageUrl: (r.image_url as string) ?? null,

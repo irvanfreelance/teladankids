@@ -136,6 +136,10 @@ export async function updateVoucher(id: number, v: VoucherInput, exec: Db = db):
   );
 }
 
+export async function setVoucherActive(id: number, isActive: boolean, exec: Db = db): Promise<void> {
+  await exec.query(`UPDATE vouchers SET is_active = $2 WHERE id = $1 AND deleted_at IS NULL`, [id, isActive]);
+}
+
 export async function softDeleteVoucher(id: number, exec: Db = db): Promise<void> {
   await exec.query(`UPDATE vouchers SET deleted_at = now(), is_active = false WHERE id = $1`, [id]);
 }

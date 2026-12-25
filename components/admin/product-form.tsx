@@ -1,13 +1,57 @@
+"use client";
+
+import { useMemo, useState } from "react";
 import { Field, Input, Select, Textarea } from "@/components/ui/fields";
 import { Button } from "@/components/ui/button";
 import { saveProduct, removeProduct, removeImage, closePo, adjustVariantStock } from "@/server/admin/actions";
+import { discountPreview, validateComparePrice } from "@/lib/pricing";
 import type { Category } from "@/server/queries/categories";
 import type { ProductDetail } from "@/server/queries/products";
 
 export function ProductForm({ categories, product }: { categories: Category[]; product?: ProductDetail | null }) {
+  const [price, setPrice] = useState(String(product?.basePrice ?? ""));
+  const [compare, setCompare] = useState(product?.comparePrice != null ? String(product.comparePrice) : "");
+  const [error, setError] = useState("");
+  const selling = Number(price || 0);
+  const compareNum = compare ? Number(compare) : null;
+  const preview = discountPreview(selling, compareNum);
+
+  const initialVariants = useMemo(
+    () => (product?.variants.length ? product.variants : [{ id: 0, sku: "", color: "", size: "", price: 0, available: 0, priceOverride: null, compareAtPriceOverride: null }]),
+    [product],
+  );
+
+  function onSubmit(e: React.FormEvent<HTMLFormElement>) {
+    const form = new FormData(e.currentTarget);
+    const base = Number(form.get("price") || 0);
+    const productCompare = form.get("compare") ? Number(form.get("compare")) : null;
+    const productErr = validateComparePrice(base, productCompare);
+    if (productErr) {
+      e.preventDefault();
+      setError(productErr);
+      return;
+    }
+    const overrides = form.getAll("priceOverride").map(String);
+    const compares = form.getAll("compareAtPriceOverride").map(String);
+    const colors = form.getAll("color").map(String);
+    const sizes = form.getAll("size").map(String);
+    for (let i = 0; i < colors.length; i++) {
+      if (!colors[i] || !sizes[i]) continue;
+      const variantPrice = overrides[i] ? Number(overrides[i]) : base;
+      const variantCompare = compares[i] ? Number(compares[i]) : productCompare;
+      const err = validateComparePrice(variantPrice, variantCompare);
+      if (err) {
+        e.preventDefault();
+        setError(`${err} (${colors[i]} / ${sizes[i]})`);
+        return;
+      }
+    }
+    setError("");
+  }
+
   return (
     <>
-    <form action={saveProduct} className="max-w-2xl space-y-1">
+    <form action={saveProduct} onSubmit={onSubmit} className="max-w-2xl space-y-1">
       {product && <input type="hidden" name="id" value={product.id} />}
       <Field label="Nama"><Input name="name" defaultValue={product?.name} required /></Field>
       <Field label="Slug"><Input name="slug" defaultValue={product?.slug} required /></Field>
@@ -16,8 +60,15 @@ export function ProductForm({ categories, product }: { categories: Category[]; p
           {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
         </Select>
       </Field>
-      <Field label="Harga"><Input name="price" type="number" defaultValue={product?.basePrice} required /></Field>
-      <Field label="Harga coret"><Input name="compare" type="number" defaultValue={product?.comparePrice ?? ""} /></Field>
+      <Field label="Harga">
+        <Input name="price" type="number" value={price} onChange={(e) => setPrice(e.target.value)} required />
+      </Field>
+      <Field label="Harga coret" hint="Harus lebih besar dari harga jual bila diisi.">
+        <div className="flex items-center gap-2">
+          <Input name="compare" type="number" value={compare} onChange={(e) => setCompare(e.target.value)} />
+          {preview && <span className="shrink-0 rounded bg-secondary-soft px-2 py-1 text-xs font-bold text-secondary">{preview}</span>}
+        </div>
+      </Field>
       <Field label="Berat (gram)"><Input name="weight" type="number" defaultValue={product?.weightGram ?? 200} /></Field>
       <Field label="Status">
         <Select name="status" defaultValue={product?.status ?? "draft"}>
@@ -41,24 +92,11 @@ export function ProductForm({ categories, product }: { categories: Category[]; p
       <Field label="Deskripsi"><Textarea name="html" rows={6} defaultValue={product?.descriptionHtml ?? ""} /></Field>
       <Field label="URL gambar baru"><Input name="imageUrl" placeholder="https://..." /></Field>
       <h2 className="pt-2 font-bold">Varian</h2>
-      {(product?.variants.length ? product.variants : [{ id: 0, sku: "", color: "", size: "", price: 0, available: 0 }]).map((v, i) => (
-        <div key={v.id || i} className="mb-2 grid grid-cols-2 gap-2 sm:grid-cols-5">
-          <input type="hidden" name="variantId" value={v.id || ""} />
-          <Input name="sku" placeholder="SKU" defaultValue={v.sku} />
-          <Input name="color" placeholder="Warna" defaultValue={v.color} />
-          <Input name="size" placeholder="Ukuran" defaultValue={v.size} />
-          <Input name="stock" type="number" placeholder="Stok" defaultValue={"available" in v ? v.available : 0} />
-          <Input name="priceOverride" type="number" placeholder="Harga khusus" />
-        </div>
+      {initialVariants.map((v, i) => (
+        <VariantRow key={v.id || i} variant={v} basePrice={selling} productCompare={compareNum} />
       ))}
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
-        <input type="hidden" name="variantId" value="" />
-        <Input name="sku" placeholder="SKU baru" />
-        <Input name="color" placeholder="Warna" />
-        <Input name="size" placeholder="Ukuran" />
-        <Input name="stock" type="number" placeholder="Stok" />
-        <Input name="priceOverride" type="number" placeholder="Harga khusus" />
-      </div>
+      <VariantRow variant={{ id: 0, sku: "", color: "", size: "", priceOverride: null, compareAtPriceOverride: null, available: 0 }} basePrice={selling} productCompare={compareNum} isNew />
+      {error && <p className="text-sm font-semibold text-red-600">{error}</p>}
       <Button type="submit">Simpan</Button>
       {product && (
         <div className="mt-4 space-y-2 text-sm">
@@ -75,6 +113,38 @@ export function ProductForm({ categories, product }: { categories: Category[]; p
     </form>
     {product && <StockForms variants={product.variants} />}
     </>
+  );
+}
+
+function VariantRow({
+  variant,
+  basePrice,
+  productCompare,
+  isNew = false,
+}: {
+  variant: { id: number; sku: string; color: string; size: string; priceOverride: number | null; compareAtPriceOverride: number | null; available: number };
+  basePrice: number;
+  productCompare: number | null;
+  isNew?: boolean;
+}) {
+  const [override, setOverride] = useState(variant.priceOverride != null ? String(variant.priceOverride) : "");
+  const [compare, setCompare] = useState(variant.compareAtPriceOverride != null ? String(variant.compareAtPriceOverride) : "");
+  const selling = override ? Number(override) : basePrice;
+  const compareNum = compare ? Number(compare) : productCompare;
+  const preview = discountPreview(selling, compareNum);
+  return (
+    <div className="mb-2 grid grid-cols-2 gap-2 sm:grid-cols-3">
+      <input type="hidden" name="variantId" value={variant.id || ""} />
+      <Input name="sku" placeholder={isNew ? "SKU baru" : "SKU"} defaultValue={variant.sku} />
+      <Input name="color" placeholder="Warna" defaultValue={variant.color} />
+      <Input name="size" placeholder="Ukuran" defaultValue={variant.size} />
+      <Input name="stock" type="number" placeholder="Stok" defaultValue={variant.available} />
+      <Input name="priceOverride" type="number" placeholder="Harga khusus" value={override} onChange={(e) => setOverride(e.target.value)} />
+      <div className="flex items-center gap-2">
+        <Input name="compareAtPriceOverride" type="number" placeholder="Harga coret khusus" value={compare} onChange={(e) => setCompare(e.target.value)} />
+        {preview && <span className="shrink-0 text-[11px] font-bold text-secondary">{preview}</span>}
+      </div>
+    </div>
   );
 }
 

@@ -66,6 +66,7 @@ export function OrdersTable({ items, offset, saveResiAction, changeOrderAction }
               <th className="w-12 px-3 py-3 text-center">No</th>
               <th className="px-3 py-3">No. Pesanan</th>
               <th className="px-3 py-3">Penerima</th>
+              <th className="px-3 py-3 text-right">Ongkir</th>
               <th className="px-3 py-3 text-right">Total</th>
               <th className="px-3 py-3">Payment</th>
               <th className="px-3 py-3">Kurir</th>
@@ -77,7 +78,7 @@ export function OrdersTable({ items, offset, saveResiAction, changeOrderAction }
           <tbody className="divide-y divide-gray-100">
             {items.length === 0 ? (
               <tr>
-                <td colSpan={10} className="px-4 py-8 text-center text-gray-500">
+                <td colSpan={11} className="px-4 py-8 text-center text-gray-500">
                   Tidak ada pesanan yang cocok.
                 </td>
               </tr>
@@ -106,6 +107,15 @@ export function OrdersTable({ items, offset, saveResiAction, changeOrderAction }
                       </div>
                     </td>
                     <td className="px-3 py-2.5 text-gray-700">{o.shipRecipientName}</td>
+                    <td className="px-3 py-2.5 text-right text-xs text-gray-600">
+                      <div>{rp(o.shippingCost)}</div>
+                      {o.shippingDiscount > 0 && (
+                        <div className="font-semibold text-secondary">
+                          Subsidi Ongkir (-{rp(o.shippingDiscount)})
+                          {o.freeShippingRuleName ? ` · ${o.freeShippingRuleName}` : o.voucherCode ? ` · ${o.voucherCode}` : ""}
+                        </div>
+                      )}
+                    </td>
                     <td className="px-3 py-2.5 text-right font-semibold text-gray-900">{rp(o.grandTotal)}</td>
                     <td className="px-3 py-2.5 text-xs font-medium text-gray-600">{o.paymentMethod ?? "-"}</td>
                     <td className="px-3 py-2.5 text-xs text-gray-600">{o.courierLabel}</td>
@@ -206,6 +216,11 @@ export function OrdersTable({ items, offset, saveResiAction, changeOrderAction }
                   <span className="truncate font-medium text-gray-800">{o.shipRecipientName}</span>
                   <span className="font-bold text-gray-900">{rp(o.grandTotal)}</span>
                 </div>
+                <p className="mt-0.5 text-[11px] text-gray-500">
+                  Ongkir {rp(o.shippingCost)}
+                  {o.shippingDiscount > 0 ? ` · Subsidi Ongkir (-${rp(o.shippingDiscount)})` : ""}
+                  {o.freeShippingRuleName ? ` · ${o.freeShippingRuleName}` : o.voucherCode ? ` · ${o.voucherCode}` : ""}
+                </p>
 
                 <div className="mt-0.5 flex items-center justify-between text-[11px] text-gray-500">
                   <span>

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { SafeImg } from "@/components/ui/safe-img";
 import { rp } from "@/lib/money";
 import { fmtDateOnly } from "@/lib/format";
+import { PromoCountdown } from "@/components/shop/promo-countdown";
 import type { ProductCard } from "@/server/queries/products";
 
 export function ProductCardView({ p }: { p: ProductCard }) {
@@ -18,6 +19,11 @@ export function ProductCardView({ p }: { p: ProductCard }) {
         {disc > 0 && (
           <span className="absolute right-0 top-0 bg-secondary-soft px-1.5 py-0.5 text-xs font-bold text-secondary">
             -{disc}%
+          </span>
+        )}
+        {p.activePromo && (
+          <span className="absolute left-1 top-1">
+            <PromoCountdown endsAt={p.activePromo.endsAt} label={p.activePromo.badgeLabel || p.activePromo.name} />
           </span>
         )}
         {p.saleType !== "preorder" && !p.inStock && (
