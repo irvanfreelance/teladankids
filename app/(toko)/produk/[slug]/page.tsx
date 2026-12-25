@@ -7,6 +7,7 @@ import { sanitizeRich } from "@/lib/html";
 import { fmtDateOnly, fmtDateTime } from "@/lib/format";
 import { getProduct, getRelated, getReviews } from "@/server/services/catalog.service";
 import { getStoreSettings } from "@/server/loaders/settings";
+import { readNoOngkirFlag } from "@/server/checkout/no-ongkir";
 
 export const instant = false;
 
@@ -16,13 +17,20 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   return { title: product.seoTitle || product.name, description: product.seoDescription || product.shortDescription || undefined };
 }
 
-export default async function ProductPage({ params }: { params: Promise<{ slug: string }> }) {
+export default async function ProductPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ slug: string }>;
+  searchParams: Promise<{ no_ongkir?: string | string[] }>;
+}) {
   const product = await getProduct((await params).slug);
   if (!product) notFound();
-  const [related, reviews, settings] = await Promise.all([
+  const [related, reviews, settings, noOngkir] = await Promise.all([
     getRelated(product.id, product.categorySlug),
     getReviews(product.id),
     getStoreSettings(),
+    readNoOngkirFlag((await searchParams).no_ongkir),
   ]);
   const wa = settings?.whatsappNumber?.replace(/\D/g, "");
   const html = sanitizeRich(product.descriptionHtml);
@@ -55,7 +63,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
       )}
 
       <div className="mt-2 bg-white p-3">
-        <BuyBox product={product} wa={wa} />
+        <BuyBox product={product} wa={wa} noOngkir={noOngkir} />
       </div>
 
       {html && (

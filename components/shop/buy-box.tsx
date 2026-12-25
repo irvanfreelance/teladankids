@@ -5,9 +5,10 @@ import { useRouter } from "next/navigation";
 import { MessageCircle, ShoppingCart } from "lucide-react";
 import { SafeImg } from "@/components/ui/safe-img";
 import { rp } from "@/lib/money";
+import { withNoOngkir } from "@/lib/no-ongkir";
 import type { ProductDetail } from "@/server/queries/products";
 
-export function BuyBox({ product, wa }: { product: ProductDetail; wa?: string }) {
+export function BuyBox({ product, wa, noOngkir = false }: { product: ProductDetail; wa?: string; noOngkir?: boolean }) {
   const router = useRouter();
   const colors = useMemo(() => [...new Set(product.variants.map((v) => v.color))], [product.variants]);
   const sizes = useMemo(() => [...new Set(product.variants.map((v) => v.size))], [product.variants]);
@@ -44,7 +45,7 @@ export function BuyBox({ product, wa }: { product: ProductDetail; wa?: string })
     }
     setMode(null);
     router.refresh();
-    if (to === "/checkout") router.push("/checkout");
+    if (to === "/checkout") router.push(withNoOngkir("/checkout", noOngkir));
     else setMsg("✓ Masuk keranjang");
   }
 

@@ -79,7 +79,7 @@ export async function markCartConverted(cartId: number, exec: Db): Promise<void>
 export async function mergeGuestCart(customerId: number, token: string, exec: Db = db): Promise<void> {
   const guest = await getActiveCart({ token }, exec);
   if (!guest) return;
-  let mine = await getActiveCart({ customerId }, exec);
+  const mine = await getActiveCart({ customerId }, exec);
   if (!mine) {
     await exec.query(`UPDATE carts SET customer_id = $2, session_token = NULL WHERE id = $1`, [guest.id, customerId]);
     return;

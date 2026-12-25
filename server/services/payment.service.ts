@@ -19,6 +19,7 @@ import {
   platformCode,
   type OrchestratorPaymentPayload,
 } from "@/lib/orchestrator-webhook";
+import { buildMidtransItemDetails, midtransItemsTotal } from "@/lib/midtrans-items";
 
 export async function startPayment(orderNumber: string, paymentCode: string, owner: { customerId: number | null }) {
   const order = await getOrderByNumber(orderNumber);
@@ -30,6 +31,8 @@ export async function startPayment(orderNumber: string, paymentCode: string, own
   if (!method?.isActive) throw conflict("PAYMENT", "Metode bayar tidak tersedia");
   const adminFee = method.adminFeeFlat + Math.floor((order.grandTotal * method.adminFeePct) / 100);
   const amount = order.grandTotal + adminFee;
+  const builtDetails = buildMidtransItemDetails(order, adminFee);
+  const itemDetails = midtransItemsTotal(builtDetails) === amount ? builtDetails : undefined;
   const attempt = await nextAttempt(order.id);
   const chargeOrderId = midtransOrderId(order.orderNumber, attempt);
   const customer = {
@@ -38,7 +41,7 @@ export async function startPayment(orderNumber: string, paymentCode: string, own
     phone: order.shipPhone,
   };
   try {
-    const charge = await chargeCore({ orderId: chargeOrderId, amount, paymentCode, customer });
+    const charge = await chargeCore({ orderId: chargeOrderId, amount, paymentCode, customer, itemDetails });
     return insertPayment({
       orderId: order.id,
       attempt,
@@ -62,7 +65,7 @@ export async function startPayment(orderNumber: string, paymentCode: string, own
     });
   } catch (e) {
     if (!(e instanceof AppError) || e.code !== "MIDTRANS") throw e;
-    const snap = await createSnap({ orderId: chargeOrderId, amount, paymentCode, name: customer.name, email: customer.email, phone: customer.phone });
+    const snap = await createSnap({ orderId: chargeOrderId, amount, paymentCode, name: customer.name, email: customer.email, phone: customer.phone, itemDetails });
     return insertPayment({
       orderId: order.id,
       attempt,

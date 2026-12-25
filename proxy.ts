@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { isNoOngkirFlag, NO_ONGKIR_COOKIE, NO_ONGKIR_PARAM } from "@/lib/no-ongkir";
 
 const REF = /^[a-z0-9-]{3,30}$/;
 
@@ -22,6 +23,13 @@ export function proxy(request: NextRequest) {
       path: "/",
       maxAge: 60 * 60 * 24 * 30,
     });
+  }
+
+  const noOngkir = request.nextUrl.searchParams.get(NO_ONGKIR_PARAM);
+  if (isNoOngkirFlag(noOngkir)) {
+    res.cookies.set(NO_ONGKIR_COOKIE, "1", { httpOnly: true, sameSite: "lax", path: "/" });
+  } else if (noOngkir === "0") {
+    res.cookies.delete(NO_ONGKIR_COOKIE);
   }
   return res;
 }

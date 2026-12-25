@@ -19,7 +19,7 @@ const ICONS = {
   user: "M20 21a8 8 0 0 0-16 0M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z",
 };
 
-export function BottomNav({ cartCount }: { cartCount: number }) {
+export function BottomNav({ cartCount, cartHref = "/keranjang" }: { cartCount: number; cartHref?: string }) {
   const path = usePathname() || "/";
   const docked =
     path.startsWith("/produk/") ||
@@ -32,7 +32,7 @@ export function BottomNav({ cartCount }: { cartCount: number }) {
   const tabs = [
     ["/", "Beranda", ICONS.home],
     ["/cari", "Katalog", ICONS.search],
-    ["/keranjang", "Keranjang", ICONS.cart],
+    [cartHref, "Keranjang", ICONS.cart],
     [logged ? "/akun" : "/lacak", logged ? "Pesanan" : "Cek Pesanan", ICONS.box],
     [logged ? "/akun/profil" : "/akun", "Akun", ICONS.user],
   ] as const;
@@ -40,7 +40,8 @@ export function BottomNav({ cartCount }: { cartCount: number }) {
   return (
     <nav className="fbar flex border-t bg-white">
       {tabs.map(([href, label, icon]) => {
-        const on = href === "/" ? path === "/" : path.startsWith(href);
+        const hrefPath = href.split("?")[0] ?? href;
+        const on = hrefPath === "/" ? path === "/" : path.startsWith(hrefPath);
         return (
           <Link
             key={label}
@@ -53,7 +54,7 @@ export function BottomNav({ cartCount }: { cartCount: number }) {
               <Icon d={icon} />
             </div>
             {label}
-            {href === "/keranjang" && cartCount > 0 && (
+            {href.startsWith("/keranjang") && cartCount > 0 && (
               <span className="absolute left-1/2 top-0.5 ml-2 rounded-full bg-secondary px-1.5 text-[10px] text-on-secondary">
                 {cartCount}
               </span>
