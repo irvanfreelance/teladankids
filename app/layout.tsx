@@ -1,8 +1,10 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 import { Source_Sans_3 } from "next/font/google";
 import { Toaster } from "sonner";
 import { deriveTheme } from "@/lib/theme";
 import { getStoreSettings } from "@/server/loaders/settings";
+import { NavProgress } from "@/components/ui/nav-progress";
 import "./globals.css";
 
 const sourceSans = Source_Sans_3({ variable: "--font-source", subsets: ["latin"] });
@@ -32,6 +34,9 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="id" className={`${sourceSans.variable} h-full antialiased`} style={theme as React.CSSProperties}>
       <body className="min-h-full flex flex-col" suppressHydrationWarning>
+        <Suspense fallback={null}>
+          <NavProgress />
+        </Suspense>
         {children}
         <Toaster position="top-center" richColors />
       </body>
