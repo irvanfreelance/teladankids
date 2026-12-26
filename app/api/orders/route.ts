@@ -4,7 +4,7 @@ import { assertSameOrigin, fail, json } from "@/lib/api";
 import { auth } from "@/server/auth";
 import { placeOrder } from "@/server/services/checkout.service";
 import { readCart } from "@/server/services/cart.service";
-import { invalidate, CACHE_KEYS } from "@/server/integrations/redis";
+import { invalidateStorefront } from "@/server/services/cache-invalidation.service";
 
 const body = z.object({
   recipientName: z.string().min(2).max(120),
@@ -42,7 +42,7 @@ export async function POST(req: Request) {
       note: data.note ?? null,
       noOngkir: data.noOngkir === true,
     });
-    await invalidate(CACHE_KEYS.products);
+    await invalidateStorefront();
     return json(order, 201);
   } catch (e) {
     return fail(e);

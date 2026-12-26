@@ -2,8 +2,8 @@ import { connection } from "next/server";
 import { z } from "zod";
 import { requireAdmin } from "@/server/auth";
 import { importProductRows } from "@/server/services/product-import.service";
-import { invalidate, CACHE_KEYS } from "@/server/integrations/redis";
-import { revalidatePath, revalidateTag } from "next/cache";
+import { revalidatePath } from "next/cache";
+import { invalidateStorefront } from "@/server/services/cache-invalidation.service";
 
 const rowSchema = z.object({
   rowNumber: z.number(),
@@ -36,9 +36,7 @@ export async function POST(req: Request) {
   const parsed = bodySchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return Response.json({ error: "Data impor tidak valid." }, { status: 400 });
   const results = await importProductRows(parsed.data.rows);
-  await invalidate(CACHE_KEYS.products);
-  revalidateTag("settings", "max");
+  await invalidateStorefront();
   revalidatePath("/admin/produk");
-  revalidatePath("/", "layout");
   return Response.json({ results });
 }

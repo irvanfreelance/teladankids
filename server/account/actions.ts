@@ -10,7 +10,7 @@ import { insertAddress, softDeleteAddress, updateAddress } from "@/server/querie
 import { tx } from "@/server/db/client";
 import { cancelUnpaid, confirmReceived, requestRefund } from "@/server/services/order.service";
 import { createReview, refreshProductRating } from "@/server/queries/reviews";
-import { invalidate, CACHE_KEYS } from "@/server/integrations/redis";
+import { invalidateStorefront } from "@/server/services/cache-invalidation.service";
 import { bankCodeSchema } from "@/lib/status";
 import { normalizePhone } from "@/lib/format";
 
@@ -117,6 +117,6 @@ export async function submitReview(form: FormData) {
     }, t);
     if (created) await refreshProductRating(Number(form.get("productId")), t);
   });
-  await invalidate(CACHE_KEYS.products);
+  await invalidateStorefront();
   revalidatePath("/akun/pesanan");
 }

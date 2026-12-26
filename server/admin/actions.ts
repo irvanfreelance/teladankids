@@ -1,9 +1,10 @@
 "use server";
 
-import { revalidatePath, revalidateTag } from "next/cache";
+import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireAdmin } from "@/server/auth";
-import { invalidate, CACHE_KEYS } from "@/server/integrations/redis";
+import { CACHE_KEYS } from "@/server/integrations/redis";
+import { invalidatePaymentCatalog, invalidateStorefront } from "@/server/services/cache-invalidation.service";
 import { sanitizeRich } from "@/lib/html";
 import { addImage, closePoNow, deleteImage, getImageUrl, insertProduct, reorderFeaturedProducts, saveVariants, softDeleteProduct, updateProduct, type ProductInput, type VariantInput } from "@/server/queries/catalog-admin";
 import { adjustStock } from "@/server/queries/inventory";
@@ -50,9 +51,11 @@ export async function toggleAffiliateAutoApprove(form: FormData) {
 }
 
 async function dropShopCache(extra: string[] = []) {
-  await invalidate(CACHE_KEYS.products, ...extra);
-  revalidateTag("settings", "max");
-  revalidatePath("/", "layout");
+  await invalidateStorefront({
+    settings: true,
+    payment: extra.includes(CACHE_KEYS.payment),
+    extra: extra.filter((key) => key !== CACHE_KEYS.payment),
+  });
 }
 
 function productFrom(form: FormData): ProductInput {
@@ -363,9 +366,8 @@ export async function saveCategory(form: FormData) {
 export async function reorderPaymentsAction(ids: number[]) {
   await adminId();
   await reorderPaymentMethods(ids);
-  await invalidate(CACHE_KEYS.payment);
+  await invalidatePaymentCatalog();
   revalidatePath("/admin/pembayaran");
-  revalidatePath("/", "layout");
 }
 
 export async function reorderBannersAction(ids: number[]) {
@@ -389,7 +391,7 @@ export async function reorderFeaturedAction(ids: number[]) {
 export async function togglePaymentMethod(form: FormData) {
   await adminId();
   await setPaymentMethodActive(Number(form.get("id")), form.get("active") === "1");
-  await invalidate(CACHE_KEYS.payment);
+  await invalidatePaymentCatalog();
   revalidatePath("/admin/pembayaran");
 }
 
@@ -486,7 +488,7 @@ export async function saveStore(form: FormData) {
 }
 
 async function dropPaymentCache() {
-  await invalidate(CACHE_KEYS.payment);
+  await invalidatePaymentCatalog();
 }
 
 export async function savePaymentMethod(form: FormData) {
