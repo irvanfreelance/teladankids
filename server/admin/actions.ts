@@ -33,6 +33,7 @@ import { createMaterial } from "@/server/queries/materials";
 import { setAffiliateAutoApprove, updateSettings, type SettingsPatch } from "@/server/queries/settings";
 import { deleteInstruction, insertInstruction, reorderPaymentMethods, setPaymentMethodActive, updateInstruction, updatePaymentMethod } from "@/server/queries/payment-methods";
 import { updateTemplate } from "@/server/queries/notifications";
+import { refreshProductRating, replyReview, setReviewStatus } from "@/server/queries/reviews";
 import { VIBES, type Vibe } from "@/lib/theme";
 import type { OrderStatus } from "@/lib/status";
 import { normalizeRefSlug } from "@/lib/slug";
@@ -533,4 +534,28 @@ export async function saveNoticeTemplate(form: FormData) {
   await updateTemplate(Number(form.get("id")), String(form.get("message")), form.get("active") === "on");
   revalidatePath("/admin/notifikasi");
   redirect(flashPath("/admin/notifikasi?tab=template", "updated"));
+}
+
+export async function toggleReviewStatus(form: FormData) {
+  await adminId();
+  const id = Number(form.get("id"));
+  const status = form.get("status") === "hidden" ? "hidden" : "published";
+  await tx(async (t) => {
+    const productId = await setReviewStatus(id, status, t);
+    if (productId) await refreshProductRating(productId, t);
+  });
+  await dropShopCache();
+  revalidatePath("/admin/testimoni");
+  revalidatePath("/");
+}
+
+export async function saveReviewReply(form: FormData) {
+  await adminId();
+  const id = Number(form.get("id"));
+  const reply = String(form.get("reply") || "").trim();
+  await tx(async (t) => {
+    await replyReview(id, reply, t);
+  });
+  await dropShopCache();
+  revalidatePath("/admin/testimoni");
 }

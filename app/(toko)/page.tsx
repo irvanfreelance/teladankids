@@ -3,17 +3,18 @@ import { ProductCardView } from "@/components/shop/product-card";
 import { BannerCarousel, HomeProductTabs } from "@/components/shop/home-client";
 import { CategoryIcon } from "@/components/shop/category-icon";
 import { rp } from "@/lib/money";
-import { getBanners, getCategories, getHome, getPublicVouchers } from "@/server/services/catalog.service";
+import { getBanners, getCategories, getHome, getPublicVouchers, getTestimonials } from "@/server/services/catalog.service";
 import { getStoreSettings } from "@/server/loaders/settings";
 
 export const instant = false;
 
 export default async function HomePage() {
-  const [home, banners, vouchers, categories, settings] = await Promise.all([
+  const [home, banners, vouchers, categories, testimonials, settings] = await Promise.all([
     getHome(),
     getBanners(),
     getPublicVouchers(),
     getCategories(),
+    getTestimonials(10),
     getStoreSettings(),
   ]);
   const name = settings?.storeName ?? "Teladan Kids";
@@ -85,6 +86,41 @@ export default async function HomePage() {
       )}
 
       <HomeProductTabs popular={home.popular} newest={home.newest} />
+
+      {testimonials.length > 0 && (
+        <section className="mb-2 bg-white p-3">
+          <b className="text-sm">Testimoni pelanggan</b>
+          <div className="no-scrollbar mt-2 flex gap-2 overflow-x-auto pb-1">
+            {testimonials.map((t) => (
+              <Link
+                key={t.id}
+                href={`/produk/${t.productSlug}`}
+                className="flex w-64 shrink-0 flex-col justify-between rounded-theme-sm border border-gray-100 bg-gray-50 p-3 transition hover:border-primary/40"
+              >
+                <div>
+                  <div className="flex items-center justify-between gap-2 text-xs">
+                    <span className="font-bold text-amber-500">
+                      {"★".repeat(Math.max(1, Math.min(5, t.rating)))}
+                    </span>
+                    {t.verified ? (
+                      <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-700">
+                        Terverifikasi
+                      </span>
+                    ) : null}
+                  </div>
+                  <p className="mt-2 line-clamp-3 text-xs leading-relaxed text-gray-700">
+                    “{t.comment}”
+                  </p>
+                </div>
+                <div className="mt-3 border-t border-gray-200/70 pt-2">
+                  <p className="text-xs font-bold text-gray-900">{t.reviewerName}</p>
+                  <p className="truncate text-[11px] text-primary">{t.productName}</p>
+                </div>
+              </Link>
+            ))}
+          </div>
+        </section>
+      )}
 
       <p className="py-4 text-center text-xs text-gray-400">
         © 2026 {name} · {tag}

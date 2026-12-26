@@ -6,7 +6,7 @@ import { listCategories } from "@/server/queries/categories";
 import {
   getProductBySlug, listFeaturedProducts, listProducts, listRelated, type ProductFilter,
 } from "@/server/queries/products";
-import { listProductReviews } from "@/server/queries/reviews";
+import { listFeaturedTestimonials, listProductReviews } from "@/server/queries/reviews";
 import { listPublicVouchers } from "@/server/queries/vouchers";
 import { applyCardPricing, applyDetailPricing, livePromos } from "@/server/services/pricing.service";
 
@@ -33,6 +33,9 @@ export async function getRelated(productId: number, categorySlug: string) {
 
 export const getReviews = (productId: number) =>
   cached(`products:reviews:${productId}`, TTL.products, () => listProductReviews(productId));
+
+export const getTestimonials = (limit = 10) =>
+  cached("products:testimonials", TTL.products, () => listFeaturedTestimonials(limit));
 
 export const getCategories = () => cached("products:categories", TTL.products, () => listCategories(true));
 

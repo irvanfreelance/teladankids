@@ -105,3 +105,39 @@ export async function setReviewStatus(id: number, status: "published" | "hidden"
 export async function replyReview(id: number, reply: string, exec: Db): Promise<void> {
   await exec.query(`UPDATE reviews SET admin_reply = $2, replied_at = now() WHERE id = $1`, [id, reply]);
 }
+
+export interface Testimonial {
+  id: number;
+  productId: number;
+  productName: string;
+  productSlug: string;
+  reviewerName: string;
+  rating: number;
+  comment: string;
+  verified: boolean;
+  createdAt: string;
+}
+
+export async function listFeaturedTestimonials(limit = 10, exec: Db = db): Promise<Testimonial[]> {
+  const rows = await exec.query(
+    `SELECT r.id, r.product_id, r.order_item_id, r.reviewer_name, r.rating, r.comment, r.created_at,
+            p.name AS product_name, p.slug AS product_slug
+     FROM reviews r
+     JOIN products p ON p.id = r.product_id
+     WHERE r.status = 'published' AND r.comment IS NOT NULL AND btrim(r.comment) <> ''
+     ORDER BY r.rating DESC, r.created_at DESC
+     LIMIT $1`,
+    [limit],
+  );
+  return rows.map((r) => ({
+    id: n(r.id),
+    productId: n(r.product_id),
+    productName: String(r.product_name),
+    productSlug: String(r.product_slug),
+    reviewerName: String(r.reviewer_name),
+    rating: n(r.rating),
+    comment: String(r.comment),
+    verified: r.order_item_id !== null && r.order_item_id !== undefined,
+    createdAt: iso(r.created_at) as string,
+  }));
+}
