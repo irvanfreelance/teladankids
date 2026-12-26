@@ -53,6 +53,19 @@ export default async function HomePage() {
         </div>
       )}
 
+      {home.featured.length > 0 && (
+        <div className="mb-2 bg-white p-3">
+          <b className="text-sm">Produk unggulan</b>
+          <div className="no-scrollbar mt-2 flex gap-2 overflow-x-auto">
+            {home.featured.map((p) => (
+              <div key={p.id} className="w-40 shrink-0">
+                <ProductCardView p={p} />
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
       {home.preorder.length > 0 && (
         <div className="mb-2 bg-white p-3">
           <div className="flex items-center justify-between">

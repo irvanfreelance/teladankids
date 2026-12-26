@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { requireAdmin } from "@/server/auth";
 import { invalidate, CACHE_KEYS } from "@/server/integrations/redis";
 import { sanitizeRich } from "@/lib/html";
-import { addImage, closePoNow, deleteImage, insertProduct, saveVariants, softDeleteProduct, updateProduct, type ProductInput, type VariantInput } from "@/server/queries/catalog-admin";
+import { addImage, closePoNow, deleteImage, getImageUrl, insertProduct, reorderFeaturedProducts, saveVariants, softDeleteProduct, updateProduct, type ProductInput, type VariantInput } from "@/server/queries/catalog-admin";
 import { adjustStock } from "@/server/queries/inventory";
 import { tx } from "@/server/db/client";
 import { adminTransition, saveWaybill } from "@/server/services/order.service";
@@ -20,13 +20,17 @@ import {
 import { parseWibDateTime } from "@/lib/schedule";
 import { validateComparePrice } from "@/lib/pricing";
 import { badRequest } from "@/lib/errors";
-import { createBanner, deleteBanner, updateBanner, type BannerInput } from "@/server/queries/banners";
-import { markTransferred } from "@/server/queries/refunds";
+import { createBanner, deleteBanner, getBanner, reorderBanners, updateBanner, type BannerInput } from "@/server/queries/banners";
+import { approveRefund, markTransferred, rejectRefund } from "@/server/queries/refunds";
+import { insertCategory, reorderCategories, updateCategory } from "@/server/queries/categories";
+import { deleteBlobIfOwned } from "@/server/blob";
+import { flashPath } from "@/lib/admin-flash";
+import { slugify } from "@/lib/slug";
 import { setAffiliateStatus, updateAffiliateSlug } from "@/server/queries/affiliates";
 import { markPayout, upsertGlobalRule } from "@/server/queries/commissions";
 import { createMaterial } from "@/server/queries/materials";
 import { setAffiliateAutoApprove, updateSettings, type SettingsPatch } from "@/server/queries/settings";
-import { deleteInstruction, insertInstruction, updatePaymentMethod } from "@/server/queries/payment-methods";
+import { deleteInstruction, insertInstruction, reorderPaymentMethods, setPaymentMethodActive, updateInstruction, updatePaymentMethod } from "@/server/queries/payment-methods";
 import { updateTemplate } from "@/server/queries/notifications";
 import { VIBES, type Vibe } from "@/lib/theme";
 import type { OrderStatus } from "@/lib/status";
@@ -104,27 +108,31 @@ export async function saveProduct(form: FormData) {
   const variants = variantsFrom(form);
   assertProductPrices(input, variants);
   const id = Number(form.get("id") || 0);
-  const productId = await tx(async (t) => {
+  await tx(async (t) => {
     const pid = id ? (await updateProduct(id, input, t), id) : await insertProduct(input, t);
     if (variants.length) await saveVariants(pid, variants, input.saleType, t);
-    const url = String(form.get("imageUrl") || "");
-    if (url) await addImage(pid, url, input.name, t);
+    const urls = form.getAll("imageUrl").map(String).filter(Boolean);
+    for (const url of urls) await addImage(pid, url, input.name, t);
     return pid;
   });
   await dropShopCache([CACHE_KEYS.shippingCost]);
-  redirect(`/admin/produk/${productId}`);
+  redirect(flashPath("/admin/produk", id ? "updated" : "created"));
 }
 
 export async function removeProduct(form: FormData) {
   await adminId();
   await softDeleteProduct(Number(form.get("id")));
   await dropShopCache();
-  redirect("/admin/produk");
+  redirect(flashPath("/admin/produk", "archived"));
 }
 
 export async function removeImage(form: FormData) {
   await adminId();
-  await deleteImage(Number(form.get("imageId")), Number(form.get("id")));
+  const imageId = Number(form.get("imageId"));
+  const productId = Number(form.get("id"));
+  const url = await getImageUrl(imageId, productId);
+  await deleteImage(imageId, productId);
+  await deleteBlobIfOwned(url);
   await dropShopCache();
 }
 
@@ -132,6 +140,7 @@ export async function closePo(form: FormData) {
   await adminId();
   await closePoNow(Number(form.get("id")));
   await dropShopCache();
+  revalidatePath("/admin/po");
 }
 
 export async function adjustVariantStock(form: FormData) {
@@ -144,6 +153,7 @@ export async function adjustVariantStock(form: FormData) {
 export async function startProduction(form: FormData) {
   const id = await adminId();
   await tx(async (t) => { await markPoPacking(Number(form.get("id")), id, t); });
+  revalidatePath("/admin/po");
 }
 
 export async function changeOrder(form: FormData) {
@@ -183,7 +193,7 @@ export async function saveVoucher(form: FormData) {
   if (id) await updateVoucher(id, input);
   else await createVoucher(input);
   await dropShopCache();
-  redirect("/admin/voucher");
+  redirect(flashPath("/admin/voucher", id ? "updated" : "created"));
 }
 
 export async function disableVoucher(form: FormData) {
@@ -233,7 +243,7 @@ export async function saveFreeShippingRule(form: FormData) {
   if (id) await updateFreeShippingRule(id, input);
   else await createFreeShippingRule(input);
   await dropShopCache([CACHE_KEYS.shippingCost]);
-  redirect("/admin/gratis-ongkir");
+  redirect(flashPath("/admin/gratis-ongkir", id ? "updated" : "created"));
 }
 
 export async function toggleFreeShippingRule(form: FormData) {
@@ -280,7 +290,7 @@ export async function savePricePromo(form: FormData) {
   if (id) await updatePricePromo(id, input);
   else await createPricePromo(input);
   await dropShopCache();
-  redirect("/admin/promo-harga");
+  redirect(flashPath("/admin/promo-harga", id ? "updated" : "created"));
 }
 
 export async function togglePricePromo(form: FormData) {
@@ -316,21 +326,88 @@ export async function saveBanner(form: FormData) {
   await adminId();
   const id = Number(form.get("id") || 0);
   const input = bannerFrom(form);
+  if (!input.imageUrl) throw badRequest("Gambar banner wajib diunggah");
   if (id) await updateBanner(id, input);
   else await createBanner(input);
   await dropShopCache();
-  redirect("/admin/banner");
+  redirect(flashPath("/admin/banner", id ? "updated" : "created"));
 }
 
 export async function removeBanner(form: FormData) {
   await adminId();
-  await deleteBanner(Number(form.get("id")));
+  const id = Number(form.get("id"));
+  const banner = await getBanner(id);
+  await deleteBanner(id);
+  await deleteBlobIfOwned(banner?.imageUrl);
   await dropShopCache();
+}
+
+export async function saveCategory(form: FormData) {
+  await adminId();
+  const id = Number(form.get("id") || 0);
+  const name = String(form.get("name") || "").trim();
+  if (!name) throw badRequest("Nama kategori wajib diisi");
+  const input = {
+    name,
+    slug: String(form.get("slug") || "") || slugify(name),
+    description: String(form.get("description") || "") || null,
+    imageUrl: String(form.get("image") || "") || null,
+    isActive: form.get("active") === "on",
+  };
+  if (id) await updateCategory(id, input);
+  else await insertCategory(input);
+  await dropShopCache();
+  redirect(flashPath("/admin/kategori", id ? "updated" : "created"));
+}
+
+export async function reorderPaymentsAction(ids: number[]) {
+  await adminId();
+  await reorderPaymentMethods(ids);
+  await invalidate(CACHE_KEYS.payment);
+  revalidatePath("/admin/pembayaran");
+  revalidatePath("/", "layout");
+}
+
+export async function reorderBannersAction(ids: number[]) {
+  await adminId();
+  await reorderBanners(ids);
+  await dropShopCache();
+}
+
+export async function reorderCategoriesAction(ids: number[]) {
+  await adminId();
+  await reorderCategories(ids);
+  await dropShopCache();
+}
+
+export async function reorderFeaturedAction(ids: number[]) {
+  await adminId();
+  await reorderFeaturedProducts(ids);
+  await dropShopCache();
+}
+
+export async function togglePaymentMethod(form: FormData) {
+  await adminId();
+  await setPaymentMethodActive(Number(form.get("id")), form.get("active") === "1");
+  await invalidate(CACHE_KEYS.payment);
+  revalidatePath("/admin/pembayaran");
 }
 
 export async function transferRefund(form: FormData) {
   const id = await adminId();
   await markTransferred(Number(form.get("id")), id, String(form.get("ref") || "") || null);
+  revalidatePath("/admin/refund");
+}
+
+export async function approveRefundAction(form: FormData) {
+  const id = await adminId();
+  await approveRefund(Number(form.get("id")), id);
+  revalidatePath("/admin/refund");
+}
+
+export async function rejectRefundAction(form: FormData) {
+  const id = await adminId();
+  await rejectRefund(Number(form.get("id")), id);
   revalidatePath("/admin/refund");
 }
 
@@ -341,11 +418,13 @@ export async function setAffiliate(form: FormData) {
   const slug = normalizeRefSlug(String(form.get("slug") || ""));
   if (slug) await updateAffiliateSlug(Number(form.get("id")), slug);
   revalidatePath("/admin/afiliasi");
+  redirect(flashPath("/admin/afiliasi", "updated"));
 }
 
 export async function decidePayout(form: FormData) {
   const id = await adminId();
   await markPayout(Number(form.get("id")), String(form.get("status")) as "paid" | "rejected", id, String(form.get("ref") || "") || null);
+  revalidatePath("/admin/afiliasi");
 }
 
 export async function saveCommissionRule(form: FormData) {
@@ -367,7 +446,8 @@ export async function saveMaterial(form: FormData) {
     captionHtml: sanitizeRich(String(form.get("caption") || "")),
     productId: form.get("productId") ? Number(form.get("productId")) : null,
   });
-  revalidatePath("/admin/materi");
+  revalidatePath("/admin/afiliasi");
+  redirect(flashPath("/admin/afiliasi", "created"));
 }
 
 export async function saveStore(form: FormData) {
@@ -402,6 +482,7 @@ export async function saveStore(form: FormData) {
   await updateSettings(patch);
   await dropShopCache([CACHE_KEYS.payment, CACHE_KEYS.shippingCost]);
   revalidatePath("/admin/pengaturan");
+  redirect(flashPath("/admin/pengaturan", "saved"));
 }
 
 async function dropPaymentCache() {
@@ -421,16 +502,19 @@ export async function savePaymentMethod(form: FormData) {
   });
   await dropPaymentCache();
   revalidatePath("/admin/pembayaran");
+  redirect(flashPath("/admin/pembayaran", "updated"));
 }
 
 export async function saveInstruction(form: FormData) {
   await adminId();
-  await insertInstruction({
-    methodId: Number(form.get("methodId")),
+  const id = Number(form.get("id") || 0);
+  const payload = {
     title: String(form.get("title")),
     content: sanitizeRich(String(form.get("content") || "")),
     sortOrder: Number(form.get("sort") || 0),
-  });
+  };
+  if (id) await updateInstruction({ id, ...payload });
+  else await insertInstruction({ methodId: Number(form.get("methodId")), ...payload });
   await dropPaymentCache();
   revalidatePath("/admin/pembayaran");
 }
@@ -446,4 +530,5 @@ export async function saveNoticeTemplate(form: FormData) {
   await adminId();
   await updateTemplate(Number(form.get("id")), String(form.get("message")), form.get("active") === "on");
   revalidatePath("/admin/notifikasi");
+  redirect(flashPath("/admin/notifikasi", "updated"));
 }

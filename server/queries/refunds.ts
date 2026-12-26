@@ -78,8 +78,24 @@ export async function listRefunds(status: string | null, exec: Db = db): Promise
 export async function markTransferred(id: number, adminId: number, reference: string | null, exec: Db = db): Promise<number | null> {
   const rows = await exec.query(
     `UPDATE order_refunds SET status = 'transferred', transfer_reference = $2, processed_by = $3, transferred_at = now()
-     WHERE id = $1 AND status = 'requested' RETURNING order_id`,
+     WHERE id = $1 AND status IN ('requested', 'approved') RETURNING order_id`,
     [id, reference, adminId],
   );
   return rows[0] ? n(rows[0].order_id) : nn(null);
+}
+
+export async function approveRefund(id: number, adminId: number, exec: Db = db): Promise<boolean> {
+  const rows = await exec.query(
+    `UPDATE order_refunds SET status = 'approved', processed_by = $2 WHERE id = $1 AND status = 'requested' RETURNING id`,
+    [id, adminId],
+  );
+  return rows.length > 0;
+}
+
+export async function rejectRefund(id: number, adminId: number, exec: Db = db): Promise<boolean> {
+  const rows = await exec.query(
+    `UPDATE order_refunds SET status = 'rejected', processed_by = $2 WHERE id = $1 AND status IN ('requested', 'approved') RETURNING id`,
+    [id, adminId],
+  );
+  return rows.length > 0;
 }

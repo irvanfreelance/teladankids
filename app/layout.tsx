@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { Source_Sans_3 } from "next/font/google";
-import { Toaster } from "sonner";
 import { deriveTheme } from "@/lib/theme";
 import { getStoreSettings } from "@/server/loaders/settings";
 import { NavProgress } from "@/components/ui/nav-progress";
@@ -38,7 +37,6 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
           <NavProgress />
         </Suspense>
         {children}
-        <Toaster position="top-center" richColors />
       </body>
     </html>
   );

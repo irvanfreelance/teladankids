@@ -69,7 +69,7 @@ export default async function ProductPage({
       {html && (
         <div className="mt-2 bg-white p-3">
           <b className="text-sm">Deskripsi Produk</b>
-          <div className="prose mt-2 text-sm text-gray-700" dangerouslySetInnerHTML={{ __html: html }} />
+          <div className="prose mt-2 text-sm text-gray-700 [&_img]:my-3 [&_img]:max-w-full [&_img]:rounded-lg" dangerouslySetInnerHTML={{ __html: html }} />
         </div>
       )}
 

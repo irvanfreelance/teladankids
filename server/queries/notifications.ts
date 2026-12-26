@@ -46,6 +46,14 @@ export async function listTemplates(exec: Db = db): Promise<NoticeTemplate[]> {
   return rows.map(mapTemplate);
 }
 
+export async function getTemplateById(id: number, exec: Db = db): Promise<NoticeTemplate | null> {
+  const rows = await exec.query(
+    `SELECT id, event_trigger, channel, message_content, is_active FROM notification_templates WHERE id = $1`,
+    [id],
+  );
+  return rows[0] ? mapTemplate(rows[0]) : null;
+}
+
 export async function updateTemplate(id: number, message: string, isActive: boolean, exec: Db = db): Promise<void> {
   await exec.query(`UPDATE notification_templates SET message_content = $2, is_active = $3 WHERE id = $1`, [id, message, isActive]);
 }
