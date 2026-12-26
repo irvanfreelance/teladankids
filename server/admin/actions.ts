@@ -449,7 +449,7 @@ export async function saveMaterial(form: FormData) {
     productId: form.get("productId") ? Number(form.get("productId")) : null,
   });
   revalidatePath("/admin/afiliasi");
-  redirect(flashPath("/admin/afiliasi", "created"));
+  redirect(flashPath("/admin/afiliasi?tab=materi", "created"));
 }
 
 export async function saveStore(form: FormData) {
@@ -532,5 +532,5 @@ export async function saveNoticeTemplate(form: FormData) {
   await adminId();
   await updateTemplate(Number(form.get("id")), String(form.get("message")), form.get("active") === "on");
   revalidatePath("/admin/notifikasi");
-  redirect(flashPath("/admin/notifikasi", "updated"));
+  redirect(flashPath("/admin/notifikasi?tab=template", "updated"));
 }

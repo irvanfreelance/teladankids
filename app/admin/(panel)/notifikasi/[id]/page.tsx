@@ -10,7 +10,7 @@ export default async function EditNoticePage({ params }: { params: Promise<{ id:
   const template = await getTemplateById(Number((await params).id));
   if (!template) notFound();
   return (
-    <FormPage title={`Ubah template ${template.event}`} backHref="/admin/notifikasi">
+    <FormPage title={`Ubah template ${template.event}`} backHref="/admin/notifikasi?tab=template">
       <form action={saveNoticeTemplate}>
         <input type="hidden" name="id" value={template.id} />
         <FormCard>
@@ -19,7 +19,7 @@ export default async function EditNoticePage({ params }: { params: Promise<{ id:
           <label className="mb-3 flex gap-2 text-sm"><input type="checkbox" name="active" defaultChecked={template.isActive} /> Aktif</label>
           <div className="flex gap-3">
             <Button type="submit">Simpan template</Button>
-            <Link href="/admin/notifikasi" className="self-center text-sm font-semibold text-gray-600">Batal</Link>
+            <Link href="/admin/notifikasi?tab=template" className="self-center text-sm font-semibold text-gray-600">Batal</Link>
           </div>
         </FormCard>
       </form>
