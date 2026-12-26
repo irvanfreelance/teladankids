@@ -39,10 +39,12 @@ function GoogleIcon() {
 
 export default async function MasukPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
   const [sp, jar] = await Promise.all([searchParams, cookies()]);
-  const intent = jar.get("tk_login_intent")?.value;
-  const qs = sp.error ? `?error=${encodeURIComponent(sp.error)}` : "";
-  if (intent === "admin") redirect(`/admin/login${qs}`);
-  if (intent === "affiliate") redirect(`/affiliate/login${qs}`);
+  if (sp.error) {
+    const intent = jar.get("tk_login_intent")?.value;
+    const qs = `?error=${encodeURIComponent(sp.error)}`;
+    if (intent === "admin") redirect(`/admin/login${qs}`);
+    if (intent === "affiliate") redirect(`/affiliate/login${qs}`);
+  }
 
   const s = await getStoreSettings();
   return (
