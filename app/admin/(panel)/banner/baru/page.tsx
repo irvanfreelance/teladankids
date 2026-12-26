@@ -1,11 +1,10 @@
-import { AdminPageHeader } from "@/components/admin/page-header";
+import { FormPage } from "@/components/admin/form-page";
 import { BannerForm } from "@/components/admin/banner-form";
 
 export default function NewBannerPage() {
   return (
-    <div className="space-y-4">
-      <AdminPageHeader title="Banner baru" backHref="/admin/banner" backLabel="Kembali ke daftar banner" />
+    <FormPage title="Banner baru" backHref="/admin/banner">
       <BannerForm />
-    </div>
+    </FormPage>
   );
 }

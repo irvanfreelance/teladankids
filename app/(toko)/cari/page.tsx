@@ -3,6 +3,8 @@ import { ProductCardView } from "@/components/shop/product-card";
 import { getCategories, getProductList } from "@/server/services/catalog.service";
 import type { ProductSort } from "@/server/queries/products";
 
+export const instant = false;
+
 const SORTS: [ProductSort, string][] = [
   ["relevance", "Relevan"],
   ["newest", "Terbaru"],

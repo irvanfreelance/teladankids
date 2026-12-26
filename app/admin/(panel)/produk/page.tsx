@@ -1,13 +1,13 @@
 import { listAdminProducts } from "@/server/queries/catalog-admin";
 import { listLivePricePromos } from "@/server/queries/price-promos";
 import { resolvePrice } from "@/lib/pricing";
-import { AdminPageHeader } from "@/components/admin/page-header";
-import { ProductsTable } from "./products-table";
-
-export const instant = false;
+import { ProdukTable } from "@/components/admin/produk-table";
+import { SortableAdminList } from "@/components/admin/sortable-list";
+import { listFeaturedAdmin } from "@/server/queries/catalog-admin";
+import { reorderFeaturedAction } from "@/server/admin/actions";
 
 export default async function AdminProducts() {
-  const [products, promos] = await Promise.all([listAdminProducts(), listLivePricePromos()]);
+  const [products, promos, featured] = await Promise.all([listAdminProducts(), listLivePricePromos(), listFeaturedAdmin()]);
   const rows = products.map((p) => {
     const priced = resolvePrice({
       basePrice: p.basePrice,
@@ -21,29 +21,28 @@ export default async function AdminProducts() {
     return {
       id: p.id,
       name: p.name,
-      slug: p.slug,
       category: p.category,
       status: p.status,
       saleType: p.saleType,
-      poCloseAt: p.poCloseAt,
-      poQuota: p.poQuota,
-      poOrdered: p.poOrdered,
       price: priced.price,
       comparePrice: priced.comparePrice,
       discountPercent: priced.discountPercent,
       promoLabel: priced.activePromo ? priced.activePromo.badgeLabel || priced.activePromo.name : null,
+      imageUrl: p.imageUrl,
     };
   });
-
   return (
     <div className="space-y-4">
-      <AdminPageHeader
-        title="Produk"
-        description="Kelola katalog, harga coret, dan status tayang."
-        actionHref="/admin/produk/baru"
-        actionLabel="+ Tambah produk"
-      />
-      <ProductsTable rows={rows} />
+      <ProdukTable rows={rows} />
+      {featured.length > 0 ? (
+        <section className="rounded-theme border border-gray-100 bg-white p-4 shadow-xs">
+          <h2 className="mb-2 font-bold text-gray-900">Urutan produk unggulan di beranda</h2>
+          <SortableAdminList
+            items={featured.map((f) => ({ id: f.id, label: f.name }))}
+            persist={reorderFeaturedAction}
+          />
+        </section>
+      ) : null}
     </div>
   );
 }

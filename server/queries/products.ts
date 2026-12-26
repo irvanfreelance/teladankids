@@ -111,14 +111,26 @@ const mapCard = (r: Row): ProductCard => ({
   createdAt: iso(r.created_at) as string,
 });
 
-export type ProductSort = "newest" | "popular" | "price_asc" | "price_desc" | "relevance";
+export type ProductSort = "newest" | "popular" | "price_asc" | "price_desc" | "relevance" | "featured";
 const SORTS: Record<ProductSort, string> = {
   newest: "p.created_at DESC, p.id DESC",
   popular: "p.sold_count DESC, p.id DESC",
   price_asc: "p.base_price ASC, p.id",
   price_desc: "p.base_price DESC, p.id",
   relevance: "p.is_featured DESC, p.sold_count DESC, p.id DESC",
+  featured: "p.featured_sort_order ASC, p.id DESC",
 };
+
+export async function listFeaturedProducts(limit = 8, exec: Db = db): Promise<ProductCard[]> {
+  const rows = await exec.query(
+    `SELECT ${CARD_SELECT} ${FROM}
+     WHERE ${VISIBLE} AND p.is_featured
+     ORDER BY p.featured_sort_order ASC, p.id DESC
+     LIMIT $1`,
+    [limit],
+  );
+  return rows.map(mapCard);
+}
 
 export interface ProductFilter {
   q?: string;

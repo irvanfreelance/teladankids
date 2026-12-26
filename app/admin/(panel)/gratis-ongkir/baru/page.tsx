@@ -1,13 +1,12 @@
 import { listCategories } from "@/server/queries/categories";
+import { FormPage } from "@/components/admin/form-page";
 import { FreeShippingForm } from "@/components/admin/free-shipping-form";
-import { AdminPageHeader } from "@/components/admin/page-header";
 
 export default async function NewFreeShippingPage() {
   const categories = await listCategories(false);
   return (
-    <div className="space-y-4">
-      <AdminPageHeader title="Aturan gratis ongkir baru" backHref="/admin/gratis-ongkir" backLabel="Kembali ke daftar aturan" />
+    <FormPage title="Aturan gratis ongkir baru" backHref="/admin/gratis-ongkir">
       <FreeShippingForm categories={categories} />
-    </div>
+    </FormPage>
   );
 }

@@ -22,6 +22,13 @@
       "when": 1798170000000,
       "tag": "0002_free_shipping_and_price_promos",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1798300000000,
+      "tag": "0003_homepage_sort_order",
+      "breakpoints": true
     }
   ]
 }

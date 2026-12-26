@@ -1,25 +1,17 @@
 import { listPoProducts } from "@/server/queries/catalog-admin";
 import { poMatrix } from "@/server/queries/orders";
-import { AdminPageHeader } from "@/components/admin/page-header";
-import { PoTable } from "./po-table";
-
-export const instant = false;
+import { PoTable } from "@/components/admin/po-table";
 
 export default async function PoPage() {
   const products = await listPoProducts();
-  const rows = await Promise.all(
-    products.map(async (p) => ({
-      ...p,
-      matrix: await poMatrix(p.id),
-    })),
-  );
+  const matrices = await Promise.all(products.map(async (p) => ({ id: p.id, rows: await poMatrix(p.id) })));
+  const byId = new Map(matrices.map((m) => [m.id, m.rows]));
   return (
-    <div className="space-y-4">
-      <AdminPageHeader
-        title="Rekap Pre-Order"
-        description="Pantau kuota, tutup PO, lalu mulai produksi setelah masa PO berakhir."
-      />
-      <PoTable rows={rows} />
-    </div>
+    <PoTable
+      rows={products.map((p) => ({
+        ...p,
+        matrix: (byId.get(p.id) ?? []).map((r) => `${r.label}: ${r.qty}`).join(" · "),
+      }))}
+    />
   );
 }

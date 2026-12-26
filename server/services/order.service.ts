@@ -2,11 +2,11 @@ import "server-only";
 import { tx } from "@/server/db/client";
 import { conflict } from "@/lib/errors";
 import { ADMIN_TRANSITIONS, type OrderStatus } from "@/lib/status";
-import { invalidate, CACHE_KEYS } from "@/server/integrations/redis";
+import { invalidateStorefront } from "@/server/services/cache-invalidation.service";
 import { getBankAccount } from "@/server/queries/customers";
 import { releasePo, releaseReserved, returnStock } from "@/server/queries/inventory";
 import {
-  addHistory, getOrderByNumber, getOrderForCustomer, listOrderItemsRaw, setWaybill, transitionOrder,
+  addHistory, getOrderById, getOrderByNumber, getOrderForCustomer, listOrderItemsRaw, setWaybill, transitionOrder,
 } from "@/server/queries/orders";
 import { createRefund, refundForOrder } from "@/server/queries/refunds";
 import { deleteVoucherUsage, releaseVoucherQuota } from "@/server/queries/vouchers";
@@ -36,7 +36,23 @@ export async function cancelUnpaid(orderNumber: string, customerId: number, reas
     await restock(order.id, false, t);
     await addHistory({ orderId: order.id, from: "unpaid", to: "cancelled", actor: "customer", customerId, note: reason }, t);
   });
-  await invalidate(CACHE_KEYS.products);
+  await invalidateStorefront();
+}
+
+/** Batalkan pesanan unpaid dari callback pembayaran. Idempoten; pesanan lunas tidak diubah. */
+export async function cancelUnpaidFromPayment(orderId: number, reason: string): Promise<boolean> {
+  const order = await getOrderById(orderId);
+  if (!order || order.status !== "unpaid") return false;
+  let cancelled = false;
+  await tx(async (t) => {
+    const ok = await transitionOrder(order.id, "unpaid", "cancelled", ", cancelled_at = now(), cancel_reason = $4", [reason], t);
+    if (!ok) return;
+    cancelled = true;
+    await restock(order.id, false, t);
+    await addHistory({ orderId: order.id, from: "unpaid", to: "cancelled", actor: "system", note: reason }, t);
+  });
+  if (cancelled) await invalidateStorefront();
+  return cancelled;
 }
 
 export async function confirmReceived(orderNumber: string, customerId: number) {
@@ -74,7 +90,7 @@ export async function requestRefund(orderNumber: string, customerId: number, rea
     await restock(order.id, true, t);
     await addHistory({ orderId: order.id, from: order.status, to: "cancelled", actor: "customer", customerId, note: reason }, t);
   });
-  await invalidate(CACHE_KEYS.products);
+  await invalidateStorefront();
 }
 
 export async function adminTransition(orderNumber: string, to: OrderStatus, adminId: number, note?: string) {
@@ -100,7 +116,7 @@ export async function adminTransition(orderNumber: string, to: OrderStatus, admi
     if (to === "completed") await setCommissionStatus(order.id, "ready", t);
     await addHistory({ orderId: order.id, from, to, actor: "admin", adminId, note }, t);
   });
-  if (to === "cancelled") await invalidate(CACHE_KEYS.products);
+  if (to === "cancelled") await invalidateStorefront();
 }
 
 export async function saveWaybill(orderNumber: string, waybill: string, adminId: number) {

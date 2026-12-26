@@ -15,7 +15,7 @@ export interface Material {
 export async function listAllMaterials(exec: Db = db): Promise<Material[]> {
   const rows = await exec.query(
     `SELECT id, title, material_type, file_url, caption_html, product_id, download_count
-     FROM promo_materials ORDER BY sort_order, id`,
+     FROM promo_materials ORDER BY sort_order, id DESC`,
   );
   return rows.map((r) => ({
     id: n(r.id),

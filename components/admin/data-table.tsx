@@ -1,85 +1,102 @@
 "use client";
 
 import { useMemo, useState, type ReactNode } from "react";
+import Link from "next/link";
 
-export type AdminColumn<T> = {
+export type AdminColumn = {
+  key: string;
   header: string;
-  className?: string;
   align?: "left" | "right" | "center";
-  cell: (row: T) => ReactNode;
+  className?: string;
 };
 
-export function AdminDataTable<T>({
-  rows,
-  columns,
-  searchText,
+export type AdminRow = {
+  id: string | number;
+  searchText: string;
+  cells: Record<string, ReactNode>;
+};
+
+export function AdminDataTable({
+  title,
+  description,
+  createHref,
+  createLabel,
   searchPlaceholder = "Cari data...",
-  emptyTitle = "Belum ada data",
-  emptyHint = "Data akan muncul di sini setelah ditambahkan.",
+  columns,
+  rows,
+  emptyMessage = "Belum ada data.",
   toolbar,
-  filters,
-  defaultPageSize = 10,
-  rowKey,
+  headerActions,
 }: {
-  rows: T[];
-  columns: AdminColumn<T>[];
-  searchText: (row: T) => string;
+  title: string;
+  description?: string;
+  createHref?: string;
+  createLabel?: string;
   searchPlaceholder?: string;
-  emptyTitle?: string;
-  emptyHint?: string;
+  columns: AdminColumn[];
+  rows: AdminRow[];
+  emptyMessage?: string;
   toolbar?: ReactNode;
-  filters?: ReactNode;
-  defaultPageSize?: number;
-  rowKey: (row: T) => string | number;
+  headerActions?: ReactNode;
 }) {
-  const [query, setQuery] = useState("");
+  const [q, setQ] = useState("");
   const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(defaultPageSize);
+  const [pageSize, setPageSize] = useState(10);
 
   const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    if (!q) return rows;
-    return rows.filter((row) => searchText(row).toLowerCase().includes(q));
-  }, [query, rows, searchText]);
+    const needle = q.trim().toLowerCase();
+    if (!needle) return rows;
+    return rows.filter((r) => r.searchText.toLowerCase().includes(needle));
+  }, [q, rows]);
 
   const total = filtered.length;
   const totalPages = Math.max(1, Math.ceil(total / pageSize));
-  const currentPage = Math.min(page, totalPages);
-  const offset = (currentPage - 1) * pageSize;
+  const current = Math.min(page, totalPages);
+  const offset = (current - 1) * pageSize;
   const pageRows = filtered.slice(offset, offset + pageSize);
   const startRow = total === 0 ? 0 : offset + 1;
   const endRow = Math.min(offset + pageRows.length, total);
 
-  function onSearch(value: string) {
-    setQuery(value);
-    setPage(1);
-  }
+  const alignClass = (align?: AdminColumn["align"]) =>
+    align === "right" ? "text-right" : align === "center" ? "text-center" : "text-left";
 
   return (
     <section className="overflow-hidden rounded-theme border border-gray-100 bg-white shadow-xs">
-      <div className="flex flex-col gap-3 border-b border-gray-100 p-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
-          <input
-            value={query}
-            onChange={(e) => onSearch(e.target.value)}
-            placeholder={searchPlaceholder}
-            className="min-w-[200px] flex-1 rounded-theme-sm border border-gray-200 px-3 py-1.5 text-sm outline-none focus:border-primary"
-          />
-          {filters}
+      <div className="flex flex-wrap items-start justify-between gap-3 border-b border-gray-100 px-4 py-4">
+        <div>
+          <h1 className="text-xl font-extrabold text-gray-900">{title}</h1>
+          {description ? <p className="mt-1 text-sm text-gray-500">{description}</p> : null}
         </div>
+        <div className="flex flex-wrap items-center gap-2">
+          {headerActions}
+          {createHref && createLabel ? (
+            <Link href={createHref} className="rounded-theme-sm bg-primary px-3 py-2 text-sm font-bold text-on-primary">
+              {createLabel}
+            </Link>
+          ) : null}
+        </div>
+      </div>
+
+      <div className="flex flex-wrap items-center gap-2 border-b border-gray-100 px-4 py-3">
+        <input
+          value={q}
+          onChange={(e) => {
+            setQ(e.target.value);
+            setPage(1);
+          }}
+          placeholder={searchPlaceholder}
+          className="min-w-[200px] flex-1 rounded-theme-sm border border-gray-200 px-3 py-1.5 text-sm outline-none focus:border-primary"
+        />
         {toolbar}
       </div>
 
-      <div className="overflow-x-auto">
+      <div className="hidden overflow-x-auto md:block">
         <table className="w-full border-collapse text-left text-sm">
           <thead>
             <tr className="border-b border-gray-200 bg-gray-50 text-xs font-semibold uppercase tracking-wider text-gray-500">
               <th className="w-12 px-3 py-3 text-center">No.</th>
-              {columns.map((col, colIdx) => (
-                <th
-                  key={col.header}
-                  className={`px-3 py-3 ${col.align === "right" ? "text-right" : col.align === "center" ? "text-center" : ""} ${colIdx === columns.length - 1 ? "sticky right-0 bg-gray-50" : ""} ${col.className ?? ""}`}
-                >
+              {columns.map((col) => (
+                <th key={col.key} className={`px-3 py-3 ${alignClass(col.align)} ${col.className ?? ""}`}>
                   {col.header}
                 </th>
               ))}
@@ -88,23 +105,17 @@ export function AdminDataTable<T>({
           <tbody className="divide-y divide-gray-100">
             {pageRows.length === 0 ? (
               <tr>
-                <td colSpan={columns.length + 1} className="px-4 py-10 text-center">
-                  <p className="font-semibold text-gray-700">{emptyTitle}</p>
-                  <p className="mt-1 text-xs text-gray-500">{emptyHint}</p>
+                <td colSpan={columns.length + 1} className="px-4 py-10 text-center text-gray-500">
+                  {q ? "Tidak ada data yang cocok dengan pencarian." : emptyMessage}
                 </td>
               </tr>
             ) : (
               pageRows.map((row, idx) => (
-                <tr key={rowKey(row)} className="hover:bg-gray-50/70">
-                  <td className="px-3 py-2.5 text-center font-mono text-xs text-gray-500">
-                    {(currentPage - 1) * pageSize + idx + 1}
-                  </td>
-                  {columns.map((col, colIdx) => (
-                    <td
-                      key={col.header}
-                      className={`px-3 py-2.5 ${col.align === "right" ? "text-right" : col.align === "center" ? "text-center" : ""} ${colIdx === columns.length - 1 ? "sticky right-0 bg-white" : ""} ${col.className ?? ""}`}
-                    >
-                      {col.cell(row)}
+                <tr key={row.id} className="hover:bg-gray-50/70">
+                  <td className="px-3 py-2.5 text-center font-mono text-xs text-gray-500">{offset + idx + 1}</td>
+                  {columns.map((col) => (
+                    <td key={col.key} className={`px-3 py-2.5 ${alignClass(col.align)} ${col.className ?? ""}`}>
+                      {row.cells[col.key]}
                     </td>
                   ))}
                 </tr>
@@ -114,6 +125,26 @@ export function AdminDataTable<T>({
         </table>
       </div>
 
+      <ul className="space-y-2 p-3 md:hidden">
+        {pageRows.length === 0 ? (
+          <li className="rounded-theme-sm border border-gray-100 p-4 text-center text-xs text-gray-500">
+            {q ? "Tidak ada data yang cocok dengan pencarian." : emptyMessage}
+          </li>
+        ) : (
+          pageRows.map((row, idx) => (
+            <li key={row.id} className="rounded-theme-sm border border-gray-100 p-3 text-sm">
+              <p className="mb-2 text-[11px] font-semibold text-gray-400">No. {offset + idx + 1}</p>
+              {columns.map((col) => (
+                <div key={col.key} className={`mb-1 ${col.key === "aksi" ? "mt-2 flex flex-wrap justify-end gap-2" : ""}`}>
+                  {col.key !== "aksi" ? <p className="text-[11px] text-gray-400">{col.header}</p> : null}
+                  <div>{row.cells[col.key]}</div>
+                </div>
+              ))}
+            </li>
+          ))
+        )}
+      </ul>
+
       <div className="flex flex-wrap items-center justify-between gap-3 border-t border-gray-100 px-4 py-3 text-xs text-gray-600">
         <p>
           Menampilkan <span className="font-semibold text-gray-900">{startRow}</span>–
@@ -121,8 +152,8 @@ export function AdminDataTable<T>({
           <span className="font-semibold text-gray-900">{total}</span> data
         </p>
         <div className="flex flex-wrap items-center gap-2">
-          <label className="flex items-center gap-1.5">
-            Baris
+          <label className="flex items-center gap-1">
+            Tampil
             <select
               value={pageSize}
               onChange={(e) => {
@@ -131,34 +162,61 @@ export function AdminDataTable<T>({
               }}
               className="rounded border border-gray-200 px-2 py-1"
             >
-              {[10, 20, 50].map((n) => (
-                <option key={n} value={n}>
-                  {n}
-                </option>
-              ))}
+              <option value={10}>10</option>
+              <option value={20}>20</option>
             </select>
           </label>
-          <span>
-            Halaman {currentPage} / {totalPages}
-          </span>
           <button
             type="button"
-            disabled={currentPage <= 1}
+            disabled={current <= 1}
             onClick={() => setPage((p) => Math.max(1, p - 1))}
-            className="rounded border border-gray-200 px-3 py-1.5 font-medium text-gray-700 hover:bg-gray-50 disabled:border-gray-100 disabled:text-gray-300"
+            className="rounded border border-gray-200 px-3 py-1.5 font-medium text-gray-700 hover:bg-gray-50 disabled:text-gray-300"
           >
-            &laquo; Sebelumnya
+            Sebelumnya
           </button>
+          {Array.from({ length: totalPages }, (_, i) => i + 1)
+            .filter((n) => n === 1 || n === totalPages || Math.abs(n - current) <= 1)
+            .map((n, i, arr) => (
+              <span key={n} className="flex items-center gap-1">
+                {i > 0 && arr[i - 1] !== n - 1 ? <span className="px-1 text-gray-300">…</span> : null}
+                <button
+                  type="button"
+                  onClick={() => setPage(n)}
+                  className={`min-w-8 rounded border px-2 py-1.5 font-medium ${
+                    n === current ? "border-gray-900 bg-gray-900 text-white" : "border-gray-200 text-gray-700 hover:bg-gray-50"
+                  }`}
+                >
+                  {n}
+                </button>
+              </span>
+            ))}
           <button
             type="button"
-            disabled={currentPage >= totalPages}
-            onClick={() => setPage((p) => p + 1)}
-            className="rounded border border-gray-200 px-3 py-1.5 font-medium text-gray-700 hover:bg-gray-50 disabled:border-gray-100 disabled:text-gray-300"
+            disabled={current >= totalPages}
+            onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+            className="rounded border border-gray-200 px-3 py-1.5 font-medium text-gray-700 hover:bg-gray-50 disabled:text-gray-300"
           >
-            Berikutnya &raquo;
+            Berikutnya
           </button>
         </div>
       </div>
     </section>
   );
+}
+
+export function StatusPill({
+  children,
+  tone = "gray",
+}: {
+  children: ReactNode;
+  tone?: "gray" | "green" | "amber" | "red" | "blue";
+}) {
+  const map = {
+    gray: "bg-gray-100 text-gray-700",
+    green: "bg-emerald-50 text-emerald-700",
+    amber: "bg-amber-50 text-amber-800",
+    red: "bg-red-50 text-red-700",
+    blue: "bg-blue-50 text-blue-700",
+  };
+  return <span className={`inline-flex rounded-full px-2 py-0.5 text-xs font-bold ${map[tone]}`}>{children}</span>;
 }

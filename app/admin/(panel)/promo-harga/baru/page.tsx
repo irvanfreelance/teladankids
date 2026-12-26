@@ -1,14 +1,13 @@
-import { listPromoProductOptions } from "@/server/queries/price-promos";
 import { listCategories } from "@/server/queries/categories";
+import { listPromoProductOptions } from "@/server/queries/price-promos";
+import { FormPage } from "@/components/admin/form-page";
 import { PricePromoForm } from "@/components/admin/price-promo-form";
-import { AdminPageHeader } from "@/components/admin/page-header";
 
-export default async function NewPricePromoPage() {
+export default async function NewPromoPage() {
   const [categories, products] = await Promise.all([listCategories(false), listPromoProductOptions()]);
   return (
-    <div className="space-y-4">
-      <AdminPageHeader title="Promo harga baru" backHref="/admin/promo-harga" backLabel="Kembali ke daftar promo" />
+    <FormPage title="Promo harga baru" backHref="/admin/promo-harga">
       <PricePromoForm categories={categories} products={products} />
-    </div>
+    </FormPage>
   );
 }

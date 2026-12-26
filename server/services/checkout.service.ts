@@ -16,6 +16,7 @@ import { voucherDiscount } from "@/server/services/cart.service";
 import { normalizePhone } from "@/lib/format";
 import { rp } from "@/lib/money";
 import { recordNotice } from "@/server/services/notify.service";
+import { invalidateStorefront } from "@/server/services/cache-invalidation.service";
 
 export interface CheckoutItem {
   variantId: number;
@@ -206,6 +207,7 @@ export async function placeOrder(input: CheckoutInput) {
     return created;
   });
 
+  await invalidateStorefront();
   await recordNotice("ORDER_PENDING", order.orderNumber, input.phone, {
     nama: input.recipientName,
     nominal: rp(grand),

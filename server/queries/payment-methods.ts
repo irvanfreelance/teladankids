@@ -84,20 +84,10 @@ export async function setPaymentMethodActive(id: number, isActive: boolean, exec
   await exec.query(`UPDATE payment_methods SET is_active = $2 WHERE id = $1`, [id, isActive]);
 }
 
-export async function getInstruction(id: number, exec: Db = db): Promise<(PayInstruction & { methodId: number }) | null> {
-  const rows = await exec.query(
-    `SELECT id, payment_method_id, title, content, sort_order FROM payment_instructions WHERE id = $1`,
-    [id],
-  );
-  const r = rows[0];
-  if (!r) return null;
-  return {
-    id: n(r.id),
-    methodId: n(r.payment_method_id),
-    title: String(r.title),
-    content: String(r.content),
-    sortOrder: n(r.sort_order),
-  };
+export async function reorderPaymentMethods(ids: number[], exec: Db = db): Promise<void> {
+  for (const [index, id] of ids.entries()) {
+    await exec.query(`UPDATE payment_methods SET sort_order = $2 WHERE id = $1`, [id, index]);
+  }
 }
 
 export async function updateInstruction(

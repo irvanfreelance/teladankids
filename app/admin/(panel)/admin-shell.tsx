@@ -1,13 +1,12 @@
 "use client";
 
-import { Suspense, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Toaster } from "sonner";
-import { ToastFlash } from "@/components/admin/toast-flash";
 import {
   LayoutDashboard,
   Package,
+  Tags,
   CalendarClock,
   ShoppingBag,
   CreditCard,
@@ -29,6 +28,7 @@ import {
 const LINKS: ReadonlyArray<readonly [string, string, LucideIcon]> = [
   ["/admin", "Dasbor", LayoutDashboard],
   ["/admin/produk", "Produk", Package],
+  ["/admin/kategori", "Kategori", Tags],
   ["/admin/po", "Rekap PO", CalendarClock],
   ["/admin/pesanan", "Pesanan", ShoppingBag],
   ["/admin/pembayaran", "Pembayaran", CreditCard],
@@ -152,10 +152,6 @@ export function AdminShell({
         </header>
 
         <main className="min-w-0 flex-1 p-4 pb-20 md:p-8 md:pb-12">{children}</main>
-        <Suspense fallback={null}>
-          <ToastFlash />
-        </Suspense>
-        <Toaster richColors position="top-right" />
 
         {/* Mobile Proper Bottom Navbar (5 key tabs) */}
         <nav className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-gray-200 bg-white py-1.5 md:hidden">

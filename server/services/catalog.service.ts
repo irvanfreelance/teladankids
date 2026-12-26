@@ -4,7 +4,7 @@ import { cached, TTL } from "@/server/integrations/redis";
 import { listActiveBanners } from "@/server/queries/banners";
 import { listCategories } from "@/server/queries/categories";
 import {
-  getProductBySlug, listProducts, listRelated, type ProductFilter,
+  getProductBySlug, listFeaturedProducts, listProducts, listRelated, type ProductFilter,
 } from "@/server/queries/products";
 import { listProductReviews } from "@/server/queries/reviews";
 import { listPublicVouchers } from "@/server/queries/vouchers";
@@ -42,15 +42,17 @@ export const getPublicVouchers = () => cached("products:vouchers", TTL.products,
 
 export async function getHome() {
   const home = await cached("products:home", TTL.products, async () => {
-    const [popular, newest, po] = await Promise.all([
+    const [popular, newest, po, featured] = await Promise.all([
       listProducts({ sort: "popular", limit: 8 }),
       listProducts({ sort: "newest", limit: 8 }),
       listProducts({ preorderOnly: true, sort: "newest", limit: 8 }),
+      listFeaturedProducts(8),
     ]);
     return {
       popular: popular.items,
       newest: newest.items,
       preorder: po.items.filter((p) => p.poOpen),
+      featured,
     };
   });
   const promos = await livePromos();
@@ -58,5 +60,6 @@ export async function getHome() {
     popular: home.popular.map((item) => applyCardPricing(item, promos)),
     newest: home.newest.map((item) => applyCardPricing(item, promos)),
     preorder: home.preorder.map((item) => applyCardPricing(item, promos)),
+    featured: home.featured.map((item) => applyCardPricing(item, promos)),
   };
 }

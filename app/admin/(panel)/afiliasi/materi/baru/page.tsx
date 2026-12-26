@@ -1,24 +1,28 @@
-import Link from "next/link";
+"use client";
+
 import { saveMaterial } from "@/server/admin/actions";
 import { Field, Input } from "@/components/ui/fields";
 import { Button } from "@/components/ui/button";
-import { AdminFormCard, AdminPageHeader } from "@/components/admin/page-header";
+import { FormCard, FormPage } from "@/components/admin/form-page";
+import { ImageUploader } from "@/components/admin/image-uploader";
+import { RichTextEditor } from "@/components/admin/rich-text-editor";
+import Link from "next/link";
 
 export default function NewMaterialPage() {
   return (
-    <div className="space-y-4">
-      <AdminPageHeader title="Materi promosi baru" backHref="/admin/afiliasi" backLabel="Kembali ke affiliate" />
+    <FormPage title="Materi promosi baru" backHref="/admin/afiliasi">
       <form action={saveMaterial}>
-        <AdminFormCard>
+        <FormCard>
           <Field label="Judul"><Input name="title" required /></Field>
-          <Field label="URL gambar"><Input name="url" required /></Field>
-          <Field label="Caption"><Input name="caption" /></Field>
-          <div className="flex items-center gap-3">
-            <Button type="submit">Tambah materi</Button>
-            <Link href="/admin/afiliasi" className="text-sm font-semibold text-gray-600">Batal</Link>
+          <ImageUploader name="url" folder="materials" label="Gambar materi" />
+          <p className="mb-1 text-xs font-semibold text-gray-600">Caption</p>
+          <RichTextEditor name="caption" placeholder="Tulis caption materi..." />
+          <div className="flex gap-3">
+            <Button type="submit">Simpan</Button>
+            <Link href="/admin/afiliasi" className="self-center text-sm font-semibold text-gray-600">Batal</Link>
           </div>
-        </AdminFormCard>
+        </FormCard>
       </form>
-    </div>
+    </FormPage>
   );
 }
