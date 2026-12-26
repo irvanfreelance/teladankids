@@ -1,4 +1,6 @@
 import { Suspense } from "react";
+import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
 import { startGoogleLogin } from "@/server/auth/actions";
 import { getStoreSettings } from "@/server/loaders/settings";
 
@@ -36,6 +38,12 @@ function GoogleIcon() {
 }
 
 export default async function MasukPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
+  const [sp, jar] = await Promise.all([searchParams, cookies()]);
+  const intent = jar.get("tk_login_intent")?.value;
+  const qs = sp.error ? `?error=${encodeURIComponent(sp.error)}` : "";
+  if (intent === "admin") redirect(`/admin/login${qs}`);
+  if (intent === "affiliate") redirect(`/affiliate/login${qs}`);
+
   const s = await getStoreSettings();
   return (
     <div className="px-4 py-8">
