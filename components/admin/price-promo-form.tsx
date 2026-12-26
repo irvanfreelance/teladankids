@@ -1,6 +1,8 @@
+import Link from "next/link";
 import { Field, Input, Select } from "@/components/ui/fields";
 import { Button } from "@/components/ui/button";
 import { savePricePromo } from "@/server/admin/actions";
+import { AdminFormCard } from "@/components/admin/page-header";
 import { toWibDateTimeLocal } from "@/lib/schedule";
 import type { Category } from "@/server/queries/categories";
 import type { PricePromoRow } from "@/server/queries/price-promos";
@@ -17,7 +19,8 @@ export function PricePromoForm({
   const selectedCats = new Set(promo?.categoryIds ?? []);
   const selectedProducts = new Set(promo?.productIds ?? []);
   return (
-    <form action={savePricePromo} className="max-w-2xl rounded-theme bg-white p-4">
+    <form action={savePricePromo}>
+      <AdminFormCard>
       {promo && <input type="hidden" name="id" value={promo.id} />}
       <Field label="Nama promo"><Input name="name" required defaultValue={promo?.name ?? ""} /></Field>
       <Field label="Label badge" hint="Contoh: Flash Sale, Promo Lebaran">
@@ -60,7 +63,11 @@ export function PricePromoForm({
       <Field label="Selesai (WIB)"><Input name="ends" type="datetime-local" required defaultValue={toWibDateTimeLocal(promo?.endsAt)} /></Field>
       <Field label="Prioritas"><Input name="priority" type="number" defaultValue={promo?.priority ?? 100} /></Field>
       <label className="mb-3 flex gap-2 text-sm"><input type="checkbox" name="active" defaultChecked={promo?.isActive ?? true} /> Aktif</label>
-      <Button type="submit">{promo ? "Simpan perubahan" : "Buat promo"}</Button>
+      <div className="flex items-center gap-3">
+        <Button type="submit">{promo ? "Simpan perubahan" : "Buat promo"}</Button>
+        <Link href="/admin/promo-harga" className="text-sm font-semibold text-gray-600">Batal</Link>
+      </div>
+      </AdminFormCard>
     </form>
   );
 }

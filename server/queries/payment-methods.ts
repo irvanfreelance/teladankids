@@ -74,6 +74,42 @@ export async function getPaymentMethodByCode(code: string, exec: Db = db): Promi
   return list[0] ?? null;
 }
 
+export async function getPaymentMethodById(id: number, exec: Db = db): Promise<PayMethod | null> {
+  const rows = await exec.query(`SELECT ${COLS} FROM payment_methods WHERE id = $1`, [id]);
+  const list = await attach(rows, exec);
+  return list[0] ?? null;
+}
+
+export async function setPaymentMethodActive(id: number, isActive: boolean, exec: Db = db): Promise<void> {
+  await exec.query(`UPDATE payment_methods SET is_active = $2 WHERE id = $1`, [id, isActive]);
+}
+
+export async function getInstruction(id: number, exec: Db = db): Promise<(PayInstruction & { methodId: number }) | null> {
+  const rows = await exec.query(
+    `SELECT id, payment_method_id, title, content, sort_order FROM payment_instructions WHERE id = $1`,
+    [id],
+  );
+  const r = rows[0];
+  if (!r) return null;
+  return {
+    id: n(r.id),
+    methodId: n(r.payment_method_id),
+    title: String(r.title),
+    content: String(r.content),
+    sortOrder: n(r.sort_order),
+  };
+}
+
+export async function updateInstruction(
+  p: { id: number; title: string; content: string; sortOrder: number },
+  exec: Db = db,
+): Promise<void> {
+  await exec.query(
+    `UPDATE payment_instructions SET title = $2, content = $3, sort_order = $4 WHERE id = $1`,
+    [p.id, p.title, p.content, p.sortOrder],
+  );
+}
+
 export async function updatePaymentMethod(
   p: { id: number; name: string; logoUrl: string | null; adminFeeFlat: number; adminFeePct: number; isActive: boolean; sortOrder: number },
   exec: Db = db,

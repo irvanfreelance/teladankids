@@ -1,6 +1,8 @@
+import Link from "next/link";
 import { Field, Input, Select, Textarea } from "@/components/ui/fields";
 import { Button } from "@/components/ui/button";
 import { saveFreeShippingRule } from "@/server/admin/actions";
+import { AdminFormCard } from "@/components/admin/page-header";
 import { COURIERS } from "@/lib/payments";
 import { INDONESIA_PROVINCES } from "@/lib/provinces";
 import { toWibDateTimeLocal } from "@/lib/schedule";
@@ -22,7 +24,8 @@ export function FreeShippingForm({
   const allCategory = !rule?.applicableCategoryIds?.length;
 
   return (
-    <form action={saveFreeShippingRule} className="max-w-2xl rounded-theme bg-white p-4">
+    <form action={saveFreeShippingRule}>
+      <AdminFormCard>
       {rule && <input type="hidden" name="id" value={rule.id} />}
       <Field label="Nama promo"><Input name="name" required defaultValue={rule?.name ?? ""} /></Field>
       <Field label="Deskripsi"><Textarea name="description" rows={2} defaultValue={rule?.description ?? ""} /></Field>
@@ -78,7 +81,11 @@ export function FreeShippingForm({
       <label className="mb-3 flex gap-2 text-sm">
         <input type="checkbox" name="active" defaultChecked={rule?.isActive ?? true} /> Aktif
       </label>
-      <Button type="submit">{rule ? "Simpan perubahan" : "Buat aturan"}</Button>
+      <div className="flex items-center gap-3">
+        <Button type="submit">{rule ? "Simpan perubahan" : "Buat aturan"}</Button>
+        <Link href="/admin/gratis-ongkir" className="text-sm font-semibold text-gray-600">Batal</Link>
+      </div>
+      </AdminFormCard>
     </form>
   );
 }

@@ -143,6 +143,21 @@ export async function markPayout(id: number, status: "paid" | "rejected", adminI
   }
 }
 
+export async function getGlobalCommissionRule(exec: Db = db) {
+  const rows = await exec.query(
+    `SELECT commission_type, percent_value, fixed_amount FROM affiliate_commission_rules
+     WHERE affiliate_id IS NULL AND is_active
+     ORDER BY id DESC LIMIT 1`,
+  );
+  const r = rows[0];
+  if (!r) return null;
+  return {
+    type: String(r.commission_type) === "fixed" ? "fixed" as const : "percent" as const,
+    percent: nn(r.percent_value),
+    fixed: nn(r.fixed_amount),
+  };
+}
+
 export async function upsertGlobalRule(
   p: { type: "percent" | "fixed"; percent: number | null; fixed: number | null; adminId: number },
   exec: Db = db,

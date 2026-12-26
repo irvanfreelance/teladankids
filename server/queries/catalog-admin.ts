@@ -1,6 +1,6 @@
 import "server-only";
 import { db, type Db } from "@/server/db/client";
-import { n } from "@/server/db/map";
+import { dateOnly, iso, n } from "@/server/db/map";
 import { slugify } from "@/lib/slug";
 
 export interface ProductInput {
@@ -135,8 +135,8 @@ export async function listPoProducts(exec: Db = db) {
   return rows.map((r) => ({
     id: n(r.id),
     name: String(r.name),
-    closeAt: String(r.po_close_at),
-    estShip: r.po_est_ship_date ? String(r.po_est_ship_date).slice(0, 10) : null,
+    closeAt: iso(r.po_close_at) ?? String(r.po_close_at),
+    estShip: dateOnly(r.po_est_ship_date),
     quota: r.po_quota == null ? null : n(r.po_quota),
     ordered: n(r.po_ordered_count),
     open: Boolean(r.open),

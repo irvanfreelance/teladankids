@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { Toaster } from "sonner";
 
 export const instant = false;
 import { connection } from "next/server";
@@ -13,5 +14,10 @@ export default async function TokoLayout({ children }: { children: ReactNode }) 
   await noteAffiliateVisit();
   const [settings, categories, cart] = await Promise.all([getStoreSettings(), getCategories(), readCart()]);
   const count = cart.lines.reduce((s, l) => s + l.quantity, 0);
-  return <ShopShell settings={settings} categories={categories} cartCount={count}>{children}</ShopShell>;
+  return (
+    <>
+      <ShopShell settings={settings} categories={categories} cartCount={count}>{children}</ShopShell>
+      <Toaster richColors position="top-center" />
+    </>
+  );
 }
