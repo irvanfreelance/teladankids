@@ -45,6 +45,11 @@ export async function listAllBanners(exec: Db = db): Promise<Banner[]> {
   return (await exec.query(`SELECT ${COLS} FROM banners ORDER BY placement, sort_order, id`)).map(map);
 }
 
+export async function getBanner(id: number, exec: Db = db): Promise<Banner | null> {
+  const rows = await exec.query(`SELECT ${COLS} FROM banners WHERE id = $1`, [id]);
+  return rows[0] ? map(rows[0]) : null;
+}
+
 export interface BannerInput {
   title: string;
   subtitle: string | null;
@@ -77,4 +82,10 @@ export async function updateBanner(id: number, b: BannerInput, exec: Db = db): P
 
 export async function deleteBanner(id: number, exec: Db = db): Promise<void> {
   await exec.query(`DELETE FROM banners WHERE id=$1`, [id]);
+}
+
+export async function reorderBanners(ids: number[], exec: Db = db): Promise<void> {
+  for (const [index, id] of ids.entries()) {
+    await exec.query(`UPDATE banners SET sort_order = $2 WHERE id = $1`, [id, index]);
+  }
 }

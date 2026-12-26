@@ -6,7 +6,7 @@ import {
   readOrchestratorHeaders,
 } from "@/lib/orchestrator-webhook";
 import { handleOrchestratorEvent } from "@/server/services/payment.service";
-import { invalidate, CACHE_KEYS } from "@/server/integrations/redis";
+import { invalidateStorefront } from "@/server/services/cache-invalidation.service";
 
 export async function POST(req: Request) {
   await connection();
@@ -37,7 +37,7 @@ export async function POST(req: Request) {
 
   try {
     const result = await handleOrchestratorEvent(parsed, headers.eventId);
-    if (result.paidNow) await invalidate(CACHE_KEYS.products);
+    if (result.status === 200) await invalidateStorefront();
     return NextResponse.json(result.body, { status: result.status });
   } catch (e) {
     console.error(e);

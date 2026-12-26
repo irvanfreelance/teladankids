@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import Link from "next/link";
 import { AffiliateBottomNav } from "@/components/affiliate/bottom-nav";
 import { getStoreSettings } from "@/server/loaders/settings";
+import { Toaster } from "sonner";
 
 export const instant = false;
 
@@ -22,6 +23,7 @@ export default async function AffiliateLayout({ children }: { children: ReactNod
       </header>
       <div className="px-4 py-6">{children}</div>
       <AffiliateBottomNav />
+      <Toaster position="top-center" richColors />
     </div>
   );
 }

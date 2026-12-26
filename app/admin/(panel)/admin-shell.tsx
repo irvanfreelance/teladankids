@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import {
   LayoutDashboard,
   Package,
+  Tags,
   CalendarClock,
   ShoppingBag,
   CreditCard,
@@ -27,6 +28,7 @@ import {
 const LINKS: ReadonlyArray<readonly [string, string, LucideIcon]> = [
   ["/admin", "Dasbor", LayoutDashboard],
   ["/admin/produk", "Produk", Package],
+  ["/admin/kategori", "Kategori", Tags],
   ["/admin/po", "Rekap PO", CalendarClock],
   ["/admin/pesanan", "Pesanan", ShoppingBag],
   ["/admin/pembayaran", "Pembayaran", CreditCard],

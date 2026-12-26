@@ -6,11 +6,9 @@ import { usePathname, useSearchParams } from "next/navigation";
 export function NavProgress() {
   const pathname = usePathname();
   const searchParams = useSearchParams();
-  const [active, setActive] = useState(false);
-
-  useEffect(() => {
-    setActive(false);
-  }, [pathname, searchParams]);
+  const routeKey = `${pathname}?${searchParams.toString()}`;
+  const [pendingFrom, setPendingFrom] = useState<string | null>(null);
+  const active = pendingFrom !== null && pendingFrom === routeKey;
 
   useEffect(() => {
     function onClick(e: MouseEvent) {
@@ -23,7 +21,7 @@ export function NavProgress() {
         const url = new URL(href, window.location.origin);
         if (url.origin !== window.location.origin) return;
         if (url.pathname === window.location.pathname && url.search === window.location.search) return;
-        setActive(true);
+        setPendingFrom(routeKey);
       } catch {
         // ignore invalid URLs
       }
@@ -31,7 +29,7 @@ export function NavProgress() {
 
     document.addEventListener("click", onClick, true);
     return () => document.removeEventListener("click", onClick, true);
-  }, []);
+  }, [routeKey]);
 
   if (!active) return null;
 

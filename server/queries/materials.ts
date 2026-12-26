@@ -12,6 +12,22 @@ export interface Material {
   downloadCount: number;
 }
 
+export async function listAllMaterials(exec: Db = db): Promise<Material[]> {
+  const rows = await exec.query(
+    `SELECT id, title, material_type, file_url, caption_html, product_id, download_count
+     FROM promo_materials ORDER BY sort_order, id DESC`,
+  );
+  return rows.map((r) => ({
+    id: n(r.id),
+    title: String(r.title),
+    materialType: String(r.material_type),
+    fileUrl: String(r.file_url),
+    captionHtml: (r.caption_html as string) ?? null,
+    productId: r.product_id == null ? null : n(r.product_id),
+    downloadCount: n(r.download_count),
+  }));
+}
+
 export async function listMaterials(exec: Db = db): Promise<Material[]> {
   const rows = await exec.query(
     `SELECT id, title, material_type, file_url, caption_html, product_id, download_count

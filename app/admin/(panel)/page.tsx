@@ -1,32 +1,48 @@
+import Link from "next/link";
 import { dashboard } from "@/server/queries/dashboard";
 import { rp } from "@/lib/money";
+import { RevenueTrendChart, StatusPieChart, TopProductsChart } from "@/components/admin/charts";
+import { ORDER_STATUS_LABEL, type OrderStatus } from "@/lib/status";
 
 export const instant = false;
 
 export default async function AdminHome() {
   const data = await dashboard();
-  const max = Math.max(...data.series.map((d) => d.omzet), 1);
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-extrabold text-gray-900">Dasbor</h1>
-      <div className="grid gap-4 sm:grid-cols-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-2xl font-extrabold text-gray-900">Dasbor</h1>
+        <div className="flex flex-wrap gap-2 text-sm">
+          <Link href="/admin/pesanan" className="rounded-theme-sm border bg-white px-3 py-1.5 font-semibold">Pesanan</Link>
+          <Link href="/admin/produk/baru" className="rounded-theme-sm bg-primary px-3 py-1.5 font-bold text-on-primary">Tambah produk</Link>
+          <Link href="/admin/laporan" className="rounded-theme-sm border bg-white px-3 py-1.5 font-semibold">Laporan</Link>
+        </div>
+      </div>
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Card label="Omzet 30 hari" value={rp(data.omzet)} />
         <Card label="Pesanan lunas" value={String(data.orders)} />
         <Card label="Perlu dikemas" value={String(data.needPack)} />
+        <Card label="Subsidi ongkir" value={rp(data.shippingSubsidy)} />
+      </div>
+      <div className="grid gap-4 lg:grid-cols-2">
+        <section className="rounded-theme border border-gray-100 bg-white p-5 shadow-xs">
+          <h2 className="mb-4 font-bold text-gray-900">Tren omzet 30 hari</h2>
+          <RevenueTrendChart data={data.series} />
+        </section>
+        <section className="rounded-theme border border-gray-100 bg-white p-5 shadow-xs">
+          <h2 className="mb-4 font-bold text-gray-900">Sebaran status pesanan</h2>
+          <StatusPieChart data={data.statuses.map((s) => ({ name: ORDER_STATUS_LABEL[s.status as OrderStatus] ?? s.status, value: s.count }))} />
+        </section>
       </div>
       <section className="rounded-theme border border-gray-100 bg-white p-5 shadow-xs">
-        <h2 className="mb-4 font-bold text-gray-900">Penjualan 30 hari</h2>
-        <div className="flex h-36 items-end gap-1">
-          {data.series.map((d) => (
-            <div key={d.day} title={`${d.day} ${rp(d.omzet)}`} className="flex-1 rounded-t bg-primary" style={{ height: `${Math.max(4, (d.omzet / max) * 100)}%` }} />
-          ))}
-        </div>
+        <h2 className="mb-4 font-bold text-gray-900">Produk teratas</h2>
+        <TopProductsChart data={data.top.map((t) => ({ name: t.name, omzet: t.omzet }))} />
       </section>
       <div className="grid gap-6 lg:grid-cols-2">
         <section className="rounded-theme border border-gray-100 bg-white p-5 shadow-xs">
           <h2 className="mb-3 font-bold text-gray-900">Stok menipis</h2>
           <ul className="space-y-2 text-sm text-gray-700">
-            {data.low.map((l) => (
+            {data.low.length === 0 ? <li className="text-gray-500">Tidak ada stok menipis.</li> : data.low.map((l) => (
               <li key={l.sku} className="flex items-center justify-between gap-2 border-b border-gray-50 pb-1.5 last:border-0">
                 <span className="truncate">{l.name} {l.label}</span>
                 <span className="shrink-0 font-semibold text-amber-600">sisa {l.available}</span>

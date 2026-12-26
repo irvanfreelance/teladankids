@@ -20,12 +20,18 @@ import {
   type OrchestratorPaymentPayload,
 } from "@/lib/orchestrator-webhook";
 import { buildMidtransItemDetails, midtransItemsTotal } from "@/lib/midtrans-items";
+import { isMidtransUnpaidFailure, isOrchestratorUnpaidFailure } from "@/lib/storefront-cache";
+import { invalidateStorefront } from "@/server/services/cache-invalidation.service";
+import { cancelUnpaidFromPayment } from "@/server/services/order.service";
 
 export async function startPayment(orderNumber: string, paymentCode: string, owner: { customerId: number | null }) {
   const order = await getOrderByNumber(orderNumber);
   if (!order || order.status !== "unpaid") throw conflict("ORDER", "Pesanan tidak bisa dibayar");
   if (owner.customerId && order.customerId !== owner.customerId) throw new AppError(403, "FORBIDDEN", "Bukan pesanan Anda");
-  if (order.expiresAt && new Date(order.expiresAt).getTime() < Date.now()) throw conflict("EXPIRED", "Batas waktu bayar sudah lewat");
+  if (order.expiresAt && new Date(order.expiresAt).getTime() < Date.now()) {
+    await cancelUnpaidFromPayment(order.id, "Batas waktu bayar lewat");
+    throw conflict("EXPIRED", "Batas waktu bayar sudah lewat");
+  }
 
   const method = await getPaymentMethodByCode(paymentCode);
   if (!method?.isActive) throw conflict("PAYMENT", "Metode bayar tidak tersedia");
@@ -84,8 +90,12 @@ export async function startPayment(orderNumber: string, paymentCode: string, own
 }
 
 export async function paymentView(orderNumber: string) {
-  const order = await getOrderByNumber(orderNumber);
+  let order = await getOrderByNumber(orderNumber);
   if (!order) return null;
+  if (order.status === "unpaid" && order.expiresAt && new Date(order.expiresAt).getTime() < Date.now()) {
+    await cancelUnpaidFromPayment(order.id, "Batas waktu bayar lewat");
+    order = (await getOrderByNumber(orderNumber)) ?? order;
+  }
   const payment = await latestPayment(order.id);
   return { order, payment };
 }
@@ -113,7 +123,12 @@ export async function handleNotification(body: Record<string, string | undefined
   const fraud = body.fraud_status;
   const paid = status === "settlement" || (status === "capture" && fraud === "accept");
   await markPaymentStatus(payment.id, status, paid, db);
-  if (!paid) return;
+  if (!paid) {
+    if (isMidtransUnpaidFailure(status)) {
+      await cancelUnpaidFromPayment(payment.orderId, `Pembayaran ${status}`);
+    }
+    return;
+  }
 
   const gross = Math.round(Number(body.gross_amount ?? "0"));
   if (gross !== payment.grossAmount) return;
@@ -150,6 +165,7 @@ async function fulfillPaidPayment(
     }
   });
   if (!paidNow) return false;
+  await invalidateStorefront();
   const paidOrder = await getOrderById(payment.orderId);
   if (!paidOrder) return true;
   await recordNotice("ORDER_PAID", paidOrder.orderNumber, paidOrder.shipPhone, {
@@ -241,6 +257,8 @@ export async function handleOrchestratorEvent(
   let paidNow = false;
   if (mapped.paid) {
     paidNow = await fulfillPaidPayment(payment, "orchestrator");
+  } else if (isOrchestratorUnpaidFailure(event.event_type, event.data?.status)) {
+    await cancelUnpaidFromPayment(payment.orderId, `Pembayaran ${mapped.status}`);
   }
 
   await insertNotification({

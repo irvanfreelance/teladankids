@@ -2,6 +2,8 @@ import { notFound } from "next/navigation";
 import { ProductCardView } from "@/components/shop/product-card";
 import { getCategories, getProductList } from "@/server/services/catalog.service";
 
+export const instant = false;
+
 export default async function CategoryPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
   const categories = await getCategories();

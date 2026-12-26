@@ -106,7 +106,8 @@ export async function deleteImage(id: number, productId: number, exec: Db = db):
 export async function listAdminProducts(exec: Db = db) {
   const rows = await exec.query(
     `SELECT p.id, p.name, p.slug, p.status, p.sale_type, p.base_price, p.compare_at_price, p.category_id,
-            p.po_close_at, p.po_quota, p.po_ordered_count, c.name AS category
+            p.po_close_at, p.po_quota, p.po_ordered_count, c.name AS category,
+            (SELECT url FROM product_images i WHERE i.product_id = p.id ORDER BY i.sort_order, i.id LIMIT 1) AS image_url
      FROM products p JOIN categories c ON c.id = p.category_id
      WHERE p.deleted_at IS NULL ORDER BY p.updated_at DESC LIMIT 200`,
   );
@@ -123,7 +124,77 @@ export async function listAdminProducts(exec: Db = db) {
     poQuota: r.po_quota == null ? null : n(r.po_quota),
     poOrdered: n(r.po_ordered_count),
     category: String(r.category),
+    imageUrl: r.image_url ? String(r.image_url) : null,
   }));
+}
+
+export async function getProductIdBySlug(slug: string, exec: Db = db): Promise<number | null> {
+  const rows = await exec.query(`SELECT id FROM products WHERE slug = $1 AND deleted_at IS NULL`, [slug]);
+  return rows[0] ? n(rows[0].id) : null;
+}
+
+export async function getImageUrl(id: number, productId: number, exec: Db = db): Promise<string | null> {
+  const rows = await exec.query(`SELECT url FROM product_images WHERE id = $1 AND product_id = $2`, [id, productId]);
+  return rows[0] ? String(rows[0].url) : null;
+}
+
+export async function upsertImportedProduct(
+  p: ProductInput,
+  variant: VariantInput,
+  imageUrl: string | null,
+  exec: Db,
+): Promise<number> {
+  const existing = await exec.query(`SELECT id FROM products WHERE slug = $1 AND deleted_at IS NULL`, [p.slug]);
+  const productId = existing[0] ? n(existing[0].id) : await insertProduct(p, exec);
+  if (existing[0]) await updateProduct(productId, p, exec);
+
+  const bySku = await exec.query(`SELECT id, product_id FROM product_variants WHERE sku = $1`, [variant.sku]);
+  if (bySku[0] && n(bySku[0].product_id) !== productId) {
+    throw new Error(`SKU ${variant.sku} sudah dipakai produk lain`);
+  }
+  const stock = p.saleType === "preorder" ? 0 : variant.stockOnHand;
+  if (bySku[0]) {
+    await exec.query(
+      `UPDATE product_variants SET product_id=$2, color=$3, size=$4, price_override=$5, compare_at_price_override=$6,
+         stock_on_hand=$7, deleted_at=NULL, is_active=true WHERE id=$1`,
+      [n(bySku[0].id), productId, variant.color, variant.size, variant.priceOverride, variant.compareAtPriceOverride, stock],
+    );
+  } else {
+    const combo = await exec.query(
+      `SELECT id FROM product_variants WHERE product_id=$1 AND color=$2 AND size=$3`,
+      [productId, variant.color, variant.size],
+    );
+    if (combo[0]) {
+      await exec.query(
+        `UPDATE product_variants SET sku=$2, price_override=$3, compare_at_price_override=$4, stock_on_hand=$5,
+           deleted_at=NULL, is_active=true WHERE id=$1`,
+        [n(combo[0].id), variant.sku, variant.priceOverride, variant.compareAtPriceOverride, stock],
+      );
+    } else {
+      await exec.query(
+        `INSERT INTO product_variants (product_id, sku, color, size, price_override, compare_at_price_override, stock_on_hand, sort_order)
+         VALUES ($1,$2,$3,$4,$5,$6,$7, COALESCE((SELECT max(sort_order)+1 FROM product_variants WHERE product_id=$1), 0))`,
+        [productId, variant.sku, variant.color, variant.size, variant.priceOverride, variant.compareAtPriceOverride, stock],
+      );
+    }
+  }
+  if (imageUrl) await addImage(productId, imageUrl, p.name, exec);
+  return productId;
+}
+
+export async function listFeaturedAdmin(exec: Db = db) {
+  const rows = await exec.query(
+    `SELECT id, name, featured_sort_order FROM products
+     WHERE is_featured AND deleted_at IS NULL
+     ORDER BY featured_sort_order ASC, id DESC`,
+  );
+  return rows.map((r) => ({ id: n(r.id), name: String(r.name), sortOrder: n(r.featured_sort_order) }));
+}
+
+export async function reorderFeaturedProducts(ids: number[], exec: Db = db): Promise<void> {
+  for (const [index, id] of ids.entries()) {
+    await exec.query(`UPDATE products SET featured_sort_order = $2 WHERE id = $1 AND deleted_at IS NULL`, [id, index]);
+  }
 }
 
 export async function listPoProducts(exec: Db = db) {
