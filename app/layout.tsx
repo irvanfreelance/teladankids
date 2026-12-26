@@ -13,7 +13,7 @@ export async function generateMetadata(): Promise<Metadata> {
   return {
     title: { default: s?.seoDefaultTitle ?? name, template: `%s | ${name}` },
     description: s?.seoDefaultDescription ?? s?.tagline ?? undefined,
-    icons: s?.faviconUrl ? { icon: s.faviconUrl } : undefined,
+    icons: s?.faviconUrl ? { icon: s.faviconUrl, shortcut: s.faviconUrl, apple: s.faviconUrl } : undefined,
     openGraph: { siteName: name, locale: "id_ID", type: "website", images: s?.ogImageUrl ? [s.ogImageUrl] : undefined },
   };
 }

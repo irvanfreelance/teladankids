@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import { startGoogleLogin } from "@/server/auth/actions";
+import { getStoreSettings } from "@/server/loaders/settings";
 
 async function LoginError({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
   const sp = await searchParams;
@@ -34,18 +35,23 @@ function GoogleIcon() {
   );
 }
 
-export default function MasukPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
+export default async function MasukPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
+  const s = await getStoreSettings();
   return (
     <div className="px-4 py-8">
       <div className="mx-auto max-w-md rounded-theme border border-gray-100 bg-white p-6 text-center shadow-sm">
-        <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-primary-soft text-primary">
-          <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-            <path d="M20 21a8 8 0 0 0-16 0" strokeLinecap="round" strokeLinejoin="round" />
-            <circle cx="12" cy="8" r="4" strokeLinecap="round" strokeLinejoin="round" />
-          </svg>
-        </div>
+        {s?.logoUrl ? (
+          <img src={s.logoUrl} alt={s.storeName} className="mx-auto mb-3 h-12 w-12 rounded-full object-contain" />
+        ) : (
+          <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-primary-soft text-primary">
+            <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+              <path d="M20 21a8 8 0 0 0-16 0" strokeLinecap="round" strokeLinejoin="round" />
+              <circle cx="12" cy="8" r="4" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+          </div>
+        )}
         <p className="text-xs font-bold uppercase tracking-wider text-primary">Akun Pembeli</p>
-        <h1 className="mt-1 text-2xl font-extrabold text-gray-900">Masuk ke Teladan Kids</h1>
+        <h1 className="mt-1 text-2xl font-extrabold text-gray-900">Masuk ke {s?.storeName ?? "Teladan Kids"}</h1>
         <p className="mt-2 text-sm leading-relaxed text-gray-500">
           Masuk cepat dengan akun Google. Tanpa kata sandi—riwayat pesanan dan alamat tersimpan otomatis.
         </p>

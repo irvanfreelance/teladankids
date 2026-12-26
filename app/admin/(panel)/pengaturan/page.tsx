@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { COURIERS } from "@/lib/payments";
 import Link from "next/link";
 import { AreaPicker } from "@/components/shop/area-picker";
+import { LogoFaviconFields } from "@/components/admin/favicon-field";
 
 export default async function SettingsPage() {
   const s = await getSettings();
@@ -15,8 +16,7 @@ export default async function SettingsPage() {
       <h1 className="mb-3 text-xl font-extrabold">Pengaturan toko</h1>
       <Field label="Nama"><Input name="name" defaultValue={s.storeName} required /></Field>
       <Field label="Tagline"><Input name="tagline" defaultValue={s.tagline ?? ""} /></Field>
-      <Field label="Logo URL"><Input name="logo" defaultValue={s.logoUrl ?? ""} /></Field>
-      <Field label="Favicon URL"><Input name="favicon" defaultValue={s.faviconUrl ?? ""} /></Field>
+      <LogoFaviconFields defaultLogo={s.logoUrl ?? ""} defaultFavicon={s.faviconUrl ?? ""} />
       <Field label="Warna utama"><Input name="primary" defaultValue={s.primaryColor} /></Field>
       <Field label="Warna kedua"><Input name="secondary" defaultValue={s.secondaryColor} /></Field>
       <Field label="Vibe">

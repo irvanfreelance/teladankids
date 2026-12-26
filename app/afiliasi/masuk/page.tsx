@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import { startGoogleLogin } from "@/server/auth/actions";
+import { getStoreSettings } from "@/server/loaders/settings";
 
 async function LoginError({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
   const sp = await searchParams;
@@ -34,18 +35,23 @@ function GoogleIcon() {
   );
 }
 
-export default function AffiliateLogin({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
+export default async function AffiliateLogin({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
+  const s = await getStoreSettings();
   return (
     <main className="mx-auto flex min-h-screen max-w-md items-center px-4 py-8">
       <div className="w-full rounded-theme border border-gray-100 bg-white p-6 text-center shadow-sm">
-        <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-secondary-soft text-secondary">
-          <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-            <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" strokeLinecap="round" strokeLinejoin="round" />
-            <circle cx="9" cy="7" r="4" strokeLinecap="round" strokeLinejoin="round" />
-            <path d="M22 21v-2a4 4 0 0 0-3-3.87" strokeLinecap="round" strokeLinejoin="round" />
-            <path d="M16 3.13a4 4 0 0 1 0 7.75" strokeLinecap="round" strokeLinejoin="round" />
-          </svg>
-        </div>
+        {s?.logoUrl ? (
+          <img src={s.logoUrl} alt={s.storeName} className="mx-auto mb-3 h-12 w-12 rounded-full object-contain" />
+        ) : (
+          <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-secondary-soft text-secondary">
+            <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+              <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" strokeLinecap="round" strokeLinejoin="round" />
+              <circle cx="9" cy="7" r="4" strokeLinecap="round" strokeLinejoin="round" />
+              <path d="M22 21v-2a4 4 0 0 0-3-3.87" strokeLinecap="round" strokeLinejoin="round" />
+              <path d="M16 3.13a4 4 0 0 1 0 7.75" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+          </div>
+        )}
         <p className="text-xs font-bold uppercase tracking-wider text-secondary">Affiliate</p>
         <h1 className="mt-1 text-2xl font-extrabold text-gray-900">Masuk / Daftar Kreator</h1>
         <p className="mt-2 text-sm leading-relaxed text-gray-500">
