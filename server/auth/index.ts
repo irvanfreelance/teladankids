@@ -19,7 +19,7 @@ function intentOf(raw: string | undefined): Portal {
 
 function homeFor(portal: Portal) {
   if (portal === "admin") return "/admin";
-  if (portal === "affiliate") return "/afiliasi";
+  if (portal === "affiliate") return "/affiliate";
   return "/akun";
 }
 
@@ -111,8 +111,16 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
     async redirect({ url, baseUrl }) {
       const jar = await cookies();
       const portal = intentOf(jar.get(INTENT)?.value);
-      if (url.startsWith(baseUrl)) return url;
-      if (url.startsWith("/")) return baseUrl + url;
+      const loginPath = portal === "admin" ? "/admin/login" : portal === "affiliate" ? "/affiliate/login" : "/masuk";
+      const target = url.startsWith("/") ? baseUrl + url : url;
+      if (target.startsWith(baseUrl)) {
+        const parsed = new URL(target);
+        if (parsed.pathname === "/masuk" && portal !== "customer") {
+          parsed.pathname = loginPath;
+          return parsed.toString();
+        }
+        return target;
+      }
       return baseUrl + homeFor(portal);
     },
   },

@@ -3,7 +3,7 @@ import type { MetadataRoute } from "next";
 export default function robots(): MetadataRoute.Robots {
   const base = process.env.AUTH_URL || "http://localhost:3000";
   return {
-    rules: { userAgent: "*", allow: "/", disallow: ["/admin", "/akun", "/afiliasi", "/api", "/checkout", "/bayar"] },
+    rules: { userAgent: "*", allow: "/", disallow: ["/admin", "/akun", "/affiliate", "/api", "/checkout", "/bayar"] },
     sitemap: `${base}/sitemap.xml`,
   };
 }

@@ -12,10 +12,10 @@ import { logout } from "@/server/auth/actions";
 
 async function AffiliateHomeContent() {
   const session = await requireCustomer();
-  if (!session?.customerId || session.portal !== "affiliate") redirect("/afiliasi/masuk");
+  if (!session?.customerId || session.portal !== "affiliate") redirect("/affiliate/login");
   await promoteDueCommissions();
   const aff = await getAffiliateByCustomer(session.customerId);
-  if (!aff) redirect("/afiliasi/daftar");
+  if (!aff) redirect("/affiliate/daftar");
   if (aff.status !== "active") {
     return (
       <div className="rounded-theme bg-white p-6 shadow-2xs">
@@ -34,7 +34,7 @@ async function AffiliateHomeContent() {
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <h1 className="text-xl font-extrabold">Halo, {aff.name}</h1>
-        <form action={logout.bind(null, "/afiliasi/masuk")}>
+        <form action={logout.bind(null, "/affiliate/login")}>
           <button className="text-sm font-medium text-gray-500 hover:text-gray-800">Keluar</button>
         </form>
       </div>

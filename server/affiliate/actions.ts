@@ -14,16 +14,16 @@ import { bumpDownload } from "@/server/queries/materials";
 
 async function customer() {
   const session = await requireCustomer();
-  if (!session?.customerId || session.portal !== "affiliate") redirect("/afiliasi/masuk");
+  if (!session?.customerId || session.portal !== "affiliate") redirect("/affiliate/login");
   return session.customerId;
 }
 
 export async function registerAffiliate(form: FormData) {
   const id = await customer();
   const me = await getCustomer(id);
-  if (!me) redirect("/afiliasi/masuk");
+  if (!me) redirect("/affiliate/login");
   const existing = await getAffiliateByCustomer(id);
-  if (existing) redirect("/afiliasi");
+  if (existing) redirect("/affiliate");
   let slug = normalizeRefSlug(String(form.get("slug") || me.name));
   if (!REF_SLUG_RE.test(slug)) slug = `aff-${id}`;
   if (await slugTaken(slug)) slug = `${slug}-${id}`.slice(0, 30);
@@ -39,7 +39,7 @@ export async function registerAffiliate(form: FormData) {
     bankAccountName: String(form.get("holder")),
     status: settings?.affiliateAutoApprove ? "active" : "pending",
   });
-  redirect("/afiliasi");
+  redirect("/affiliate");
 }
 
 export async function changeSlug(form: FormData) {
@@ -50,20 +50,20 @@ export async function changeSlug(form: FormData) {
   if (!REF_SLUG_RE.test(slug)) throw conflict("SLUG", "Slug 3–30 karakter, huruf kecil, angka, dan tanda minus");
   if (await slugTaken(slug, aff.id)) throw conflict("SLUG", "Slug sudah dipakai");
   await updateAffiliateSlug(aff.id, slug);
-  revalidatePath("/afiliasi");
+  revalidatePath("/affiliate");
 }
 
 export async function savePayoutAccount(form: FormData) {
   const id = await customer();
   const aff = await getAffiliateByCustomer(id);
-  if (!aff) redirect("/afiliasi/daftar");
+  if (!aff) redirect("/affiliate/daftar");
   await updateAffiliateBank(aff.id, {
     bankName: String(form.get("bank")),
     bankAccountNumber: String(form.get("account")),
     bankAccountName: String(form.get("holder")),
     phone: String(form.get("phone") || aff.phone || ""),
   });
-  revalidatePath("/afiliasi");
+  revalidatePath("/affiliate");
 }
 
 export async function requestPayout() {
@@ -85,7 +85,7 @@ export async function requestPayout() {
     if (amount < min) throw conflict("PAYOUT", `Saldo siap cair minimal Rp${min.toLocaleString("id-ID")}`);
     await setPayoutAmount(payoutId, amount, t);
   });
-  revalidatePath("/afiliasi");
+  revalidatePath("/affiliate");
 }
 
 export async function countDownload(form: FormData) {

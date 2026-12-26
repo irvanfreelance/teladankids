@@ -5,23 +5,23 @@ import { usePathname } from "next/navigation";
 import { Coins, Home, Images, Link2, Wallet } from "lucide-react";
 
 const TABS = [
-  { href: "/afiliasi", label: "Beranda", Icon: Home },
-  { href: "/afiliasi/link", label: "Link", Icon: Link2 },
-  { href: "/afiliasi/komisi", label: "Komisi", Icon: Coins },
-  { href: "/afiliasi/materi", label: "Materi", Icon: Images },
-  { href: "/afiliasi/cairkan", label: "Cairkan", Icon: Wallet },
+  { href: "/affiliate", label: "Beranda", Icon: Home },
+  { href: "/affiliate/link", label: "Link", Icon: Link2 },
+  { href: "/affiliate/komisi", label: "Komisi", Icon: Coins },
+  { href: "/affiliate/materi", label: "Materi", Icon: Images },
+  { href: "/affiliate/cairkan", label: "Cairkan", Icon: Wallet },
 ] as const;
 
 export function AffiliateBottomNav() {
   const path = usePathname() || "";
-  if (path.startsWith("/afiliasi/masuk") || path.startsWith("/afiliasi/daftar")) {
+  if (path.startsWith("/affiliate/login") || path.startsWith("/affiliate/daftar")) {
     return null;
   }
 
   return (
     <nav className="fbar flex border-t bg-white">
       {TABS.map(({ href, label, Icon }) => {
-        const active = href === "/afiliasi" ? path === "/afiliasi" : path.startsWith(href);
+        const active = href === "/affiliate" ? path === "/affiliate" : path.startsWith(href);
         return (
           <Link
             key={label}

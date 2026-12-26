@@ -34,7 +34,7 @@ import { normalizeRefSlug } from "@/lib/slug";
 
 async function adminId() {
   const session = await requireAdmin();
-  if (!session?.adminId) redirect("/admin/masuk");
+  if (!session?.adminId) redirect("/admin/login");
   return session.adminId;
 }
 

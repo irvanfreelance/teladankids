@@ -62,7 +62,7 @@ export default async function AffiliateLogin({ searchParams }: { searchParams: P
           <LoginError searchParams={searchParams} />
         </Suspense>
 
-        <form className="mt-6" action={startGoogleLogin.bind(null, "affiliate", "/afiliasi")}>
+        <form className="mt-6" action={startGoogleLogin.bind(null, "affiliate", "/affiliate")}>
           <button
             type="submit"
             className="flex w-full items-center justify-center gap-3 rounded-theme bg-secondary px-4 py-3 text-sm font-bold text-on-secondary shadow-xs transition active:opacity-80"

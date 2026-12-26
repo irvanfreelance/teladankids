@@ -7,11 +7,11 @@ import { DaftarAffiliateForm } from "@/components/affiliate/daftar-form";
 async function DaftarContent() {
   const session = await requireCustomer();
   if (!session?.customerId || session.portal !== "affiliate") {
-    redirect("/afiliasi/masuk");
+    redirect("/affiliate/login");
   }
 
   const existing = await getAffiliateByCustomer(session.customerId);
-  if (existing) redirect("/afiliasi");
+  if (existing) redirect("/affiliate");
 
   return <DaftarAffiliateForm />;
 }

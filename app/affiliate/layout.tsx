@@ -11,7 +11,7 @@ export default async function AffiliateLayout({ children }: { children: ReactNod
     <div className="mx-auto min-h-screen w-full max-w-[430px] bg-amber-50 pb-20 shadow-sm">
       <header className="sticky top-0 z-20 border-b border-secondary/30 bg-white px-4 py-3">
         <div className="flex items-center justify-between">
-          <Link href="/afiliasi" className="flex items-center gap-2 font-extrabold text-secondary">
+          <Link href="/affiliate" className="flex items-center gap-2 font-extrabold text-secondary">
             {s?.logoUrl && (
               <img src={s.logoUrl} alt={s.storeName} className="h-7 w-7 rounded-full object-contain" />
             )}
