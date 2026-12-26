@@ -10,7 +10,7 @@ import Link from "next/link";
 
 export default function NewMaterialPage() {
   return (
-    <FormPage title="Materi promosi baru" backHref="/admin/afiliasi">
+    <FormPage title="Materi promosi baru" backHref="/admin/afiliasi?tab=materi">
       <form action={saveMaterial}>
         <FormCard>
           <Field label="Judul"><Input name="title" required /></Field>
@@ -19,7 +19,7 @@ export default function NewMaterialPage() {
           <RichTextEditor name="caption" placeholder="Tulis caption materi..." />
           <div className="flex gap-3">
             <Button type="submit">Simpan</Button>
-            <Link href="/admin/afiliasi" className="self-center text-sm font-semibold text-gray-600">Batal</Link>
+            <Link href="/admin/afiliasi?tab=materi" className="self-center text-sm font-semibold text-gray-600">Batal</Link>
           </div>
         </FormCard>
       </form>
