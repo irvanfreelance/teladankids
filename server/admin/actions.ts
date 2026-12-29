@@ -369,6 +369,7 @@ export async function reorderPaymentsAction(ids: number[]) {
   await reorderPaymentMethods(ids);
   await invalidatePaymentCatalog();
   revalidatePath("/admin/pembayaran");
+  revalidatePath("/checkout");
 }
 
 export async function reorderBannersAction(ids: number[]) {

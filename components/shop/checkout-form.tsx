@@ -500,7 +500,7 @@ export function CheckoutForm({ noOngkir }: { noOngkir: boolean }) {
       <section className="rounded-theme border border-gray-100 bg-white p-4 shadow-xs">
         <h2 className="mb-3 text-sm font-extrabold text-gray-900">Metode Pembayaran</h2>
         <div className="space-y-3">
-          {(["qr_code", "va", "ewallet"] as const).map((type) => {
+          {Array.from(new Set(methods.map((m) => m.type))).map((type) => {
             const group = methods.filter((m) => m.type === type);
             if (!group.length) return null;
             const title = type === "qr_code" ? "QRIS" : type === "va" ? "Virtual Account" : "E-Wallet";
