@@ -90,27 +90,7 @@ export default async function PayPage({ params }: { params: Promise<{ orderNumbe
         </div>
       )}
       {payment?.qrString && !payment.qrUrl && (
-        {order.status === "unpaid" ? (
-        <div className="rounded-theme border border-amber-200 bg-amber-50 p-3.5 text-sm text-amber-800">
-          <p className="font-bold">Menunggu Pembayaran (Pending)</p>
-          <p className="mt-0.5 text-xs text-amber-700">
-            Selesaikan pembayaran sesuai instruksi di bawah, lalu klik <b>Saya sudah bayar</b> jika status belum berubah otomatis.
-          </p>
-        </div>
-      ) : order.status === "cancelled" ? (
-        <div className="rounded-theme border border-red-200 bg-red-50 p-3.5 text-sm font-semibold text-red-700">
-          Pesanan ini telah dibatalkan.
-        </div>
-      ) : (
-        <div className="rounded-theme border border-green-200 bg-green-50 p-3.5 text-sm text-green-800">
-          <p className="font-bold">Pembayaran Berhasil</p>
-          <p className="mt-0.5 text-xs text-green-700">
-            Terima kasih! Pesanan <b>{order.orderNumber}</b> sudah kami terima dan segera diproses.
-          </p>
-        </div>
-      )}
-
-      <div className="rounded-theme border border-gray-100 bg-white p-4 shadow-xs">
+        <div className="rounded-theme border border-gray-100 bg-white p-4 shadow-xs">
           <p className="mb-1 text-xs font-bold text-gray-500">Kode QRIS</p>
           <p className="break-all text-xs text-gray-700">{payment.qrString}</p>
         </div>
