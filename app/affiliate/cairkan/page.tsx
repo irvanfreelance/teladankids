@@ -4,7 +4,8 @@ import { listPayouts } from "@/server/queries/commissions";
 import { getSettings } from "@/server/queries/settings";
 import { requestPayout, savePayoutAccount } from "@/server/affiliate/actions";
 import { rp } from "@/lib/money";
-import { Field, Input } from "@/components/ui/fields";
+import { Field, Input, Select } from "@/components/ui/fields";
+import { BANKS } from "@/lib/status";
 import { Button } from "@/components/ui/button";
 
 async function AffiliatePayoutContent() {
@@ -16,7 +17,13 @@ async function AffiliatePayoutContent() {
       <h1 className="mb-1 text-xl font-extrabold">Ajukan pencairan</h1>
       <p className="mb-3 text-xs text-gray-500">Minimum {rp(settings?.affiliateMinPayout ?? 0)}</p>
       <form action={savePayoutAccount} className="space-y-2">
-        <Field label="Bank"><Input name="bank" defaultValue={aff.bankName ?? ""} required /></Field>
+        <Field label="Bank">
+          <Select name="bank" defaultValue={aff.bankName ?? "BCA"} required>
+            {BANKS.map(([code, label]) => (
+              <option key={code} value={label}>{label}</option>
+            ))}
+          </Select>
+        </Field>
         <Field label="Nomor rekening"><Input name="account" defaultValue={aff.bankAccountNumber ?? ""} required /></Field>
         <Field label="Nama pemilik"><Input name="holder" defaultValue={aff.bankAccountName ?? ""} required /></Field>
         <Field label="HP"><Input name="phone" defaultValue={aff.phone ?? ""} /></Field>

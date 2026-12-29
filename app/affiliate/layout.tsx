@@ -19,7 +19,7 @@ export default async function AffiliateLayout({ children }: { children: ReactNod
             )}
             <span>Ruang affiliate</span>
           </Link>
-          <Link href="/" className="text-sm">Ke toko</Link>
+          <Link href="/" target="_blank" rel="noopener noreferrer" className="text-sm">Ke toko</Link>
         </div>
       </header>
       <div className="px-4 py-6">{children}</div>
