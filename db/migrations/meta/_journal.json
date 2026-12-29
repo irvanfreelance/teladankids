@@ -29,6 +29,13 @@
       "when": 1798300000000,
       "tag": "0003_homepage_sort_order",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1798400000000,
+      "tag": "0004_notification_email_and_subject",
+      "breakpoints": true
     }
   ]
 }

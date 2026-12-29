@@ -531,7 +531,12 @@ export async function removeInstruction(form: FormData) {
 
 export async function saveNoticeTemplate(form: FormData) {
   await adminId();
-  await updateTemplate(Number(form.get("id")), String(form.get("message")), form.get("active") === "on");
+  const channel = String(form.get("channel") || "WHATSAPP").toUpperCase();
+  const rawMessage = String(form.get("message") || "");
+  const message = channel === "EMAIL" ? sanitizeRich(rawMessage) : rawMessage;
+  const rawSubject = String(form.get("subject") || "").trim();
+  const subject = channel === "EMAIL" ? (rawSubject || null) : null;
+  await updateTemplate(Number(form.get("id")), message, form.get("active") === "on", subject);
   revalidatePath("/admin/notifikasi");
   redirect(flashPath("/admin/notifikasi?tab=template", "updated"));
 }

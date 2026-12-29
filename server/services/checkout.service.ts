@@ -208,7 +208,7 @@ export async function placeOrder(input: CheckoutInput) {
   });
 
   await invalidateStorefront();
-  await recordNotice("ORDER_PENDING", order.orderNumber, input.phone, {
+  await recordNotice("ORDER_PENDING", order.orderNumber, { phone: input.phone, email: input.email, customerId: input.customerId }, {
     nama: input.recipientName,
     nominal: rp(grand),
     order: order.orderNumber,

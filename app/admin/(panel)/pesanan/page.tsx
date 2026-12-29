@@ -2,10 +2,11 @@ import Link from "next/link";
 import { listAdminOrders } from "@/server/queries/orders";
 import { changeOrder, saveResi } from "@/server/admin/actions";
 import { OrdersTable } from "./orders-table";
+import { Select } from "@/components/ui/fields";
 
 export const instant = false;
 
-const PAGE_SIZE = 20;
+const PAGE_SIZE = 10;
 
 export default async function AdminOrders({
   searchParams,
@@ -48,14 +49,16 @@ export default async function AdminOrders({
           placeholder="Cari nomor pesanan / nama..."
           className="min-w-[200px] flex-1 rounded-theme-sm border border-gray-200 px-3 py-1.5 md:flex-none"
         />
-        <select name="status" defaultValue={sp.status ?? ""} className="rounded-theme-sm border border-gray-200 px-3 py-1.5">
-          <option value="">Semua status</option>
-          {["unpaid", "paid", "packing", "shipped", "completed", "cancelled"].map((s) => (
-            <option key={s} value={s}>
-              {s}
-            </option>
-          ))}
-        </select>
+        <div className="min-w-[180px]">
+          <Select name="status" defaultValue={sp.status ?? ""} className="py-1.5">
+            <option value="">Semua status</option>
+            {["unpaid", "paid", "packing", "shipped", "completed", "cancelled"].map((s) => (
+              <option key={s} value={s}>
+                {s}
+              </option>
+            ))}
+          </Select>
+        </div>
         <label className="flex items-center gap-1.5 px-2 text-gray-700">
           <input type="checkbox" name="po" value="1" defaultChecked={sp.po === "1"} /> Pre-Order
         </label>

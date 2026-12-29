@@ -168,7 +168,7 @@ async function fulfillPaidPayment(
   await invalidateStorefront();
   const paidOrder = await getOrderById(payment.orderId);
   if (!paidOrder) return true;
-  await recordNotice("ORDER_PAID", paidOrder.orderNumber, paidOrder.shipPhone, {
+  await recordNotice("ORDER_PAID", paidOrder.orderNumber, { phone: paidOrder.shipPhone, email: paidOrder.guestEmail, customerId: paidOrder.customerId }, {
     nama: paidOrder.shipRecipientName,
     nominal: rp(payment.grossAmount),
     order: paidOrder.orderNumber,

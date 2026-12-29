@@ -104,6 +104,7 @@ export async function adminTransition(orderNumber: string, to: OrderStatus, admi
   }
   if (to === "shipped" && !order.waybill) throw conflict("WAYBILL", "Isi nomor resi dulu");
   const extra =
+    to === "paid" ? ", paid_at = now()" :
     to === "packing" ? ", packing_at = now()" :
     to === "shipped" ? ", shipped_at = now()" :
     to === "completed" ? ", completed_at = now()" :
@@ -117,6 +118,28 @@ export async function adminTransition(orderNumber: string, to: OrderStatus, admi
     await addHistory({ orderId: order.id, from, to, actor: "admin", adminId, note }, t);
   });
   if (to === "cancelled") await invalidateStorefront();
+  if (to === "paid") {
+    recordNotice("ORDER_PAID", order.orderNumber, { phone: order.shipPhone, email: order.guestEmail, customerId: order.customerId }, {
+      nama: order.shipRecipientName,
+      nominal: rp(order.grandTotal),
+      order: order.orderNumber,
+      metode: note?.trim() || "Pembayaran manual",
+      va_number: "-",
+      resi: order.waybill ?? "",
+      kurir: order.courierCode,
+    });
+  }
+  if (to === "shipped" && order.waybill) {
+    recordNotice("ORDER_SHIPPED", order.orderNumber, { phone: order.shipPhone, email: order.guestEmail, customerId: order.customerId }, {
+      nama: order.shipRecipientName,
+      nominal: rp(order.grandTotal),
+      order: order.orderNumber,
+      metode: "",
+      va_number: "",
+      resi: order.waybill,
+      kurir: order.courierCode,
+    });
+  }
 }
 
 export async function saveWaybill(orderNumber: string, waybill: string, adminId: number) {
@@ -130,7 +153,7 @@ export async function saveWaybill(orderNumber: string, waybill: string, adminId:
       if (ok) await addHistory({ orderId: order.id, from: "packing", to: "shipped", actor: "admin", adminId, note: waybill }, t);
     }
   });
-  await recordNotice("ORDER_SHIPPED", order.orderNumber, order.shipPhone, {
+  await recordNotice("ORDER_SHIPPED", order.orderNumber, { phone: order.shipPhone, email: order.guestEmail, customerId: order.customerId }, {
     nama: order.shipRecipientName,
     nominal: rp(order.grandTotal),
     order: order.orderNumber,

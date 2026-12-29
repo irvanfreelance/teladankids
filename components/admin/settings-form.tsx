@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Field, Input } from "@/components/ui/fields";
+import { Field, Input, Select } from "@/components/ui/fields";
 import { Button } from "@/components/ui/button";
 import { saveStore } from "@/server/admin/actions";
 import { COURIERS } from "@/lib/payments";
@@ -66,9 +66,9 @@ export function SettingsForm({ settings }: { settings: StoreSettings }) {
           <ColorPicker name="primary" label="Warna utama" defaultValue={settings.primaryColor} />
           <ColorPicker name="secondary" label="Warna kedua" defaultValue={settings.secondaryColor} />
           <Field label="Vibe">
-            <select name="vibe" defaultValue={settings.vibePreset} className="w-full rounded-theme-sm border px-3 py-2 text-sm">
+            <Select name="vibe" defaultValue={settings.vibePreset}>
               {["Ceria", "Minimalis", "Elegan", "Bold"].map((v) => <option key={v}>{v}</option>)}
-            </select>
+            </Select>
           </Field>
         </FormCard>
       </div>

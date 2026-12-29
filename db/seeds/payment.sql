@@ -32,9 +32,48 @@ JOIN (VALUES
 ) AS v(code, title, content, sort_order) ON v.code = m.code
 ON CONFLICT (payment_method_id, title) DO NOTHING;
 
-INSERT INTO notification_templates (event_trigger, channel, message_content, is_active)
+INSERT INTO notification_templates (event_trigger, channel, subject, message_content, is_active)
 VALUES
-  ('ORDER_PENDING', 'WHATSAPP', 'Halo {nama}, pesanan {order} sebesar {nominal} menunggu pembayaran via {metode}. Nomor bayar: {va_number}. Bayar sebelum batas waktu.', true),
-  ('ORDER_PAID', 'WHATSAPP', 'Terima kasih {nama}, pembayaran {nominal} untuk pesanan {order} via {metode} sudah kami terima.', true),
-  ('ORDER_SHIPPED', 'WHATSAPP', 'Halo {nama}, pesanan {order} sudah dikirim lewat {kurir}. Nomor resi: {resi}.', true)
+  (
+    'ORDER_PENDING',
+    'WHATSAPP',
+    NULL,
+    'Halo {nama}, pesanan *{order}* sebesar *{nominal}* menunggu pembayaran via {metode}. Nomor bayar: {va_number}. Mohon selesaikan pembayaran sebelum batas waktu. Terima kasih!',
+    true
+  ),
+  (
+    'ORDER_PAID',
+    'WHATSAPP',
+    NULL,
+    'Terima kasih {nama}, pembayaran sebesar *{nominal}* untuk pesanan *{order}* via {metode} sudah kami terima. Pesanan Anda segera kami proses.',
+    true
+  ),
+  (
+    'ORDER_SHIPPED',
+    'WHATSAPP',
+    NULL,
+    'Halo {nama}, pesanan *{order}* sudah dikirim lewat *{kurir}*. Nomor resi: *{resi}*. Terima kasih telah berbelanja di Teladan Kids!',
+    true
+  ),
+  (
+    'ORDER_PENDING',
+    'EMAIL',
+    'Menunggu Pembayaran - Pesanan {order}',
+    '<h2>Halo {nama},</h2><p>Terima kasih telah berbelanja di <strong>Teladan Kids</strong>. Pesanan Anda dengan nomor <strong>{order}</strong> telah kami terima dan sedang menunggu pembayaran.</p><ul><li><strong>Total Pembayaran:</strong> {nominal}</li><li><strong>Metode Pembayaran:</strong> {metode}</li><li><strong>Nomor Bayar / VA:</strong> {va_number}</li><li><strong>Kurir:</strong> {kurir}</li></ul><p>Mohon segera selesaikan pembayaran sebelum batas waktu berakhir agar pesanan Anda dapat segera kami proses.</p><p>Salam hangat,<br /><strong>Tim Teladan Kids</strong></p>',
+    true
+  ),
+  (
+    'ORDER_PAID',
+    'EMAIL',
+    'Pembayaran Diterima - Pesanan {order}',
+    '<h2>Terima kasih, {nama}!</h2><p>Pembayaran Anda untuk pesanan <strong>{order}</strong> telah berhasil kami terima.</p><ul><li><strong>Total Dibayar:</strong> {nominal}</li><li><strong>Metode Pembayaran:</strong> {metode}</li><li><strong>Kurir:</strong> {kurir}</li></ul><p>Pesanan Anda sedang kami siapkan untuk pengiriman. Kami akan mengirimkan notifikasi kembali beserta nomor resi setelah paket dikirim.</p><p>Salam hangat,<br /><strong>Tim Teladan Kids</strong></p>',
+    true
+  ),
+  (
+    'ORDER_SHIPPED',
+    'EMAIL',
+    'Pesanan Dikirim - Pesanan {order}',
+    '<h2>Halo {nama}, pesanan Anda sudah dikirim!</h2><p>Kabar baik! Pesanan <strong>{order}</strong> telah kami serahkan ke jasa kirim.</p><ul><li><strong>Kurir:</strong> {kurir}</li><li><strong>Nomor Resi:</strong> {resi}</li><li><strong>Total Pesanan:</strong> {nominal}</li></ul><p>Silakan gunakan nomor resi di atas untuk melacak status pengiriman paket Anda.</p><p>Salam hangat,<br /><strong>Tim Teladan Kids</strong></p>',
+    true
+  )
 ON CONFLICT (event_trigger, channel) DO NOTHING;
