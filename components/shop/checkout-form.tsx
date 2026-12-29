@@ -1,5 +1,7 @@
 "use client";
 
+import { SafeImg } from "@/components/ui/safe-img";
+
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
@@ -516,7 +518,7 @@ export function CheckoutForm({ noOngkir }: { noOngkir: boolean }) {
                       }`}
                     >
                       <input type="radio" name="pay" checked={active} onChange={() => { setPay(m.code); saveToStorage({ pay: m.code }); }} className="accent-primary" />
-                      {m.logoUrl && <img src={m.logoUrl} alt="" className="h-6 w-10 object-contain" />}
+                      {m.logoUrl && <SafeImg src={m.logoUrl} alt={m.name} variant="payment" className="h-6 w-10 object-contain" />}
                       <span className="font-bold text-gray-900">{m.name}</span>
                       {fee > 0 && <span className="ml-auto text-xs text-gray-500">+{rp(fee)}</span>}
                     </label>

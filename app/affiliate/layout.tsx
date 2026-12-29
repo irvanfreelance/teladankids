@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { SafeImg } from "@/components/ui/safe-img";
 import Link from "next/link";
 import { AffiliateBottomNav } from "@/components/affiliate/bottom-nav";
 import { getStoreSettings } from "@/server/loaders/settings";
@@ -14,7 +15,7 @@ export default async function AffiliateLayout({ children }: { children: ReactNod
         <div className="flex items-center justify-between">
           <Link href="/affiliate" className="flex items-center gap-2 font-extrabold text-secondary">
             {s?.logoUrl && (
-              <img src={s.logoUrl} alt={s.storeName} className="h-7 w-7 rounded-full object-contain" />
+              <SafeImg src={s.logoUrl} alt={s.storeName} variant="logo" className="h-7 w-7 rounded-full object-contain" />
             )}
             <span>Ruang affiliate</span>
           </Link>

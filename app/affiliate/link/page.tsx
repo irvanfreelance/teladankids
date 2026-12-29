@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { SafeImg } from "@/components/ui/safe-img";
 import { ExternalLink } from "lucide-react";
 import { requireActiveAffiliate } from "@/server/affiliate/guard";
 import { linkStats } from "@/server/queries/affiliates";
@@ -22,17 +23,12 @@ async function AffiliateLinksContent() {
             const url = `${origin}/produk/${p.slug}?ref=${aff.refSlug}`;
             return (
               <li key={p.id} className="flex items-center gap-3 rounded-theme bg-white p-3 shadow-2xs">
-                {p.imageUrl ? (
-                  <img
-                    src={p.imageUrl}
-                    alt={p.name}
-                    className="h-14 w-14 shrink-0 rounded-theme-sm object-cover bg-gray-100"
-                  />
-                ) : (
-                  <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-theme-sm bg-gray-100 text-[10px] text-gray-400">
-                    No img
-                  </div>
-                )}
+                <SafeImg
+                  src={p.imageUrl}
+                  alt={p.name}
+                  variant="product"
+                  className="h-14 w-14 shrink-0 rounded-theme-sm object-cover bg-gray-100"
+                />
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-semibold text-gray-900">{p.name}</p>
                   <p className="mt-1 truncate rounded-theme-sm bg-gray-50 px-2 py-1 font-mono text-[11px] text-gray-600">

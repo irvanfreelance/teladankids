@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import { SafeImg } from "@/components/ui/safe-img";
 import { startGoogleLogin } from "@/server/auth/actions";
 import { getStoreSettings } from "@/server/loaders/settings";
 
@@ -51,7 +52,7 @@ export default async function MasukPage({ searchParams }: { searchParams: Promis
     <div className="px-4 py-8">
       <div className="mx-auto max-w-md rounded-theme border border-gray-100 bg-white p-6 text-center shadow-sm">
         {s?.logoUrl ? (
-          <img src={s.logoUrl} alt={s.storeName} className="mx-auto mb-3 h-12 w-12 rounded-full object-contain" />
+          <SafeImg src={s.logoUrl} alt={s.storeName} variant="logo" className="mx-auto mb-3 h-12 w-12 rounded-full object-contain" />
         ) : (
           <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-primary-soft text-primary">
             <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
