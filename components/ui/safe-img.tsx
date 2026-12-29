@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 const PRODUCT_PLACEHOLDER =
   "data:image/svg+xml;utf8," +
@@ -28,7 +28,7 @@ const FALLBACKS = {
 
 export type SafeImgVariant = keyof typeof FALLBACKS;
 
-/** Gambar Blob/remote dengan cadangan relevan bila URL kosong atau gagal dimuat. */
+/** Gambar Blob/remote dengan cadangan relevan bila URL kosong atau gagal dimuat (termasuk saat SSR). */
 export function SafeImg({
   src,
   alt = "",
@@ -43,14 +43,20 @@ export function SafeImg({
   variant?: SafeImgVariant;
 }) {
   const [failed, setFailed] = useState(false);
+  const imgRef = useRef<HTMLImageElement>(null);
 
   useEffect(() => {
     setFailed(false);
+    const el = imgRef.current;
+    if (el && el.complete && el.naturalWidth === 0) {
+      setFailed(true);
+    }
   }, [src]);
 
   return (
     // eslint-disable-next-line @next/next/no-img-element
     <img
+      ref={imgRef}
       src={failed || !src ? FALLBACKS[variant] : src}
       alt={alt}
       className={className}
