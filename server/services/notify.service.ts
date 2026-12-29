@@ -14,11 +14,18 @@ export function renderTemplateVars(template: string, vars: Record<string, string
   return template.replace(/\{(\w+)\}/g, (_, key: string) => vars[key] ?? "");
 }
 
+const INSTANT_PAY_PATTERN = /\b(qris|gopay|shopeepay|dana|ovo|linkaja|ewallet|e-wallet)\b/i;
+
+function isInstantPayMethod(metode: string | undefined): boolean {
+  return Boolean(metode && INSTANT_PAY_PATTERN.test(metode));
+}
+
 async function sendNoticeNow(
   event: "ORDER_PENDING" | "ORDER_PAID" | "ORDER_SHIPPED",
   orderNumber: string,
   recipients: string | NoticeRecipients,
   vars: Record<string, string>,
+  skipChannels: ("WHATSAPP" | "EMAIL")[] = [],
 ): Promise<void> {
   const target: NoticeRecipients = typeof recipients === "string" ? { phone: recipients } : recipients;
   const phone = (target.phone ?? "").trim();
@@ -32,9 +39,14 @@ async function sendNoticeNow(
     }
   }
 
+  const skipWa =
+    skipChannels.includes("WHATSAPP") ||
+    (event === "ORDER_PENDING" && isInstantPayMethod(vars.metode));
+
   // Jalankan WhatsApp dan Email secara paralel agar cepat dan saling terisolasi.
   await Promise.allSettled([
     (async () => {
+      if (skipWa) return;
       try {
         const waTemplate = await getTemplate(event, "WHATSAPP");
         if (!waTemplate?.isActive) return;
@@ -106,9 +118,10 @@ export function recordNotice(
   orderNumber: string,
   recipients: string | NoticeRecipients,
   vars: Record<string, string>,
+  options?: { skipChannels?: ("WHATSAPP" | "EMAIL")[] },
 ): void {
   const run = () => {
-    void sendNoticeNow(event, orderNumber, recipients, vars).catch(() => {});
+    void sendNoticeNow(event, orderNumber, recipients, vars, options?.skipChannels).catch(() => {});
   };
   try {
     after(run);

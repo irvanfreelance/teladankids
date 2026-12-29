@@ -22,6 +22,8 @@ export function PayActions({
   const router = useRouter();
   const [code, setCode] = useState(currentCode ?? methods[0]?.code ?? "qris");
   const [msg, setMsg] = useState("");
+  const [checkMsg, setCheckMsg] = useState("");
+  const [checking, setChecking] = useState(false);
   const [busy, setBusy] = useState(false);
   const openedRef = useRef<string | null>(null);
   const snapOpenRef = useRef(false);
@@ -91,10 +93,24 @@ export function PayActions({
     }
   }
 
+  function checkPaid() {
+    setChecking(true);
+    setCheckMsg("");
+    router.refresh();
+    window.setTimeout(() => {
+      setChecking(false);
+      setCheckMsg("Status diperbarui. Jika pembayaran masih pending setelah transfer, tunggu 1–2 menit lalu cek kembali.");
+    }, 1200);
+  }
+
   return (
     <div className="space-y-3 rounded-theme border border-gray-100 bg-white p-4 shadow-xs">
+      <Button type="button" onClick={checkPaid} disabled={checking} className="w-full py-2.5">
+        {checking ? "Mengecek status..." : "Saya sudah bayar (Cek status)"}
+      </Button>
+      {checkMsg && <p className="text-center text-xs text-gray-500">{checkMsg}</p>}
       {snapToken && (
-        <Button type="button" onClick={() => openSnap(snapToken)} className="w-full py-2.5">
+        <Button type="button" variant="outline" onClick={() => openSnap(snapToken)} className="w-full py-2.5">
           Buka Popup Pembayaran
         </Button>
       )}

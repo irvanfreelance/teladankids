@@ -1,3 +1,4 @@
+import { SafeImg } from "@/components/ui/safe-img";
 import { paymentView } from "@/server/services/payment.service";
 import { notFound } from "next/navigation";
 import { StatusBadge } from "@/components/ui/status";
@@ -18,6 +19,26 @@ export default async function PayPage({ params }: { params: Promise<{ orderNumbe
   const current = methods.find((m) => m.code === payment?.paymentType);
   return (
     <div className="space-y-4 px-4 pt-4 pb-28">
+      {order.status === "unpaid" ? (
+        <div className="rounded-theme border border-amber-200 bg-amber-50 p-3.5 text-sm text-amber-800">
+          <p className="font-bold">Menunggu Pembayaran (Pending)</p>
+          <p className="mt-0.5 text-xs text-amber-700">
+            Selesaikan pembayaran sesuai instruksi di bawah, lalu klik <b>Saya sudah bayar</b> jika status belum berubah otomatis.
+          </p>
+        </div>
+      ) : order.status === "cancelled" ? (
+        <div className="rounded-theme border border-red-200 bg-red-50 p-3.5 text-sm font-semibold text-red-700">
+          Pesanan ini telah dibatalkan.
+        </div>
+      ) : (
+        <div className="rounded-theme border border-green-200 bg-green-50 p-3.5 text-sm text-green-800">
+          <p className="font-bold">Pembayaran Berhasil</p>
+          <p className="mt-0.5 text-xs text-green-700">
+            Terima kasih! Pesanan <b>{order.orderNumber}</b> sudah kami terima dan segera diproses.
+          </p>
+        </div>
+      )}
+
       <div className="rounded-theme border border-gray-100 bg-white p-4 shadow-xs">
         <div className="flex items-center justify-between gap-2">
           <h1 className="text-lg font-extrabold text-gray-900">Pesanan {order.orderNumber}</h1>
@@ -65,11 +86,31 @@ export default async function PayPage({ params }: { params: Promise<{ orderNumbe
       {payment?.qrUrl && (
         <div className="flex flex-col items-center rounded-theme border border-gray-100 bg-white p-4 shadow-xs">
           <p className="mb-2 text-xs font-bold uppercase tracking-wide text-gray-500">Scan QRIS</p>
-          <img src={payment.qrUrl} alt="QRIS" className="w-56 rounded-theme-sm border border-gray-100" />
+          <SafeImg src={payment.qrUrl} alt="QRIS" variant="payment" className="w-56 rounded-theme-sm border border-gray-100" />
         </div>
       )}
       {payment?.qrString && !payment.qrUrl && (
-        <div className="rounded-theme border border-gray-100 bg-white p-4 shadow-xs">
+        {order.status === "unpaid" ? (
+        <div className="rounded-theme border border-amber-200 bg-amber-50 p-3.5 text-sm text-amber-800">
+          <p className="font-bold">Menunggu Pembayaran (Pending)</p>
+          <p className="mt-0.5 text-xs text-amber-700">
+            Selesaikan pembayaran sesuai instruksi di bawah, lalu klik <b>Saya sudah bayar</b> jika status belum berubah otomatis.
+          </p>
+        </div>
+      ) : order.status === "cancelled" ? (
+        <div className="rounded-theme border border-red-200 bg-red-50 p-3.5 text-sm font-semibold text-red-700">
+          Pesanan ini telah dibatalkan.
+        </div>
+      ) : (
+        <div className="rounded-theme border border-green-200 bg-green-50 p-3.5 text-sm text-green-800">
+          <p className="font-bold">Pembayaran Berhasil</p>
+          <p className="mt-0.5 text-xs text-green-700">
+            Terima kasih! Pesanan <b>{order.orderNumber}</b> sudah kami terima dan segera diproses.
+          </p>
+        </div>
+      )}
+
+      <div className="rounded-theme border border-gray-100 bg-white p-4 shadow-xs">
           <p className="mb-1 text-xs font-bold text-gray-500">Kode QRIS</p>
           <p className="break-all text-xs text-gray-700">{payment.qrString}</p>
         </div>

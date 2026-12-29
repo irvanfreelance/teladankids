@@ -79,12 +79,21 @@ export async function quoteRates(areaId: number, weightGram: number) {
   if (!area) throw new AppError(404, "NOT_FOUND", "Wilayah tidak ditemukan");
   const weight = roundWeight(weightGram);
   const kg = Math.max(1, Math.ceil(weight / 1000));
-  const fallbackRates = [
+  const enabledSet = new Set(
+    (settings?.enabledCouriers ?? "")
+      .split(",")
+      .map((c) => c.trim().toLowerCase())
+      .filter(Boolean),
+  );
+  const allFallbackRates = [
     { courier: "sicepat", courierName: "SiCepat", service: "REG", description: "Layanan Reguler", cost: 11000 * kg, etd: "2-3 hari" },
     { courier: "jne", courierName: "JNE", service: "REG", description: "Layanan Reguler", cost: 12000 * kg, etd: "2-3 hari" },
     { courier: "jnt", courierName: "J&T Express", service: "EZ", description: "Reguler", cost: 13000 * kg, etd: "2-3 hari" },
     { courier: "anteraja", courierName: "AnterAja", service: "REG", description: "Reguler", cost: 10000 * kg, etd: "2-4 hari" },
   ];
+  const fallbackRates = enabledSet.size > 0
+    ? allFallbackRates.filter((r) => enabledSet.has(r.courier))
+    : allFallbackRates;
   if (!process.env.RAJAONGKIR_API_KEY || !settings?.originProviderAreaId || area.providerAreaId.startsWith("fb-")) {
     return fallbackRates;
   }
