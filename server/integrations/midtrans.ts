@@ -57,6 +57,7 @@ function chargeBody(input: ChargeInput): Record<string, unknown> {
   const code = input.paymentCode;
   if (code === "qris") return { ...base, payment_type: "qris", qris: { acquirer: "gopay" } };
   if (code === "gopay") return { ...base, payment_type: "gopay", gopay: { enable_callback: true } };
+  if (code === "ovo") return { ...base, payment_type: "ovo" };
   if (code === "shopeepay") return { ...base, payment_type: "shopeepay", shopeepay: { callback_url: process.env.AUTH_URL } };
   if (code === "mandiri_va") return { ...base, payment_type: "echannel", echannel: { bill_info1: "Pembayaran", bill_info2: input.orderId } };
   const bank = code.replace("_va", "");

@@ -3,7 +3,7 @@ INSERT INTO payment_methods (code, name, logo_url, type, provider, admin_fee_fla
 VALUES
   ('qris', 'QRIS', 'https://upload.wikimedia.org/wikipedia/commons/a/a2/Logo_QRIS.svg', 'qr_code', 'midtrans', 0, 0, true, false, 1),
   ('gopay', 'GoPay', 'https://upload.wikimedia.org/wikipedia/commons/8/86/Gopay_logo.svg', 'ewallet', 'midtrans', 0, 0, true, false, 2),
-  ('shopeepay', 'ShopeePay', 'https://upload.wikimedia.org/wikipedia/commons/f/fe/Shopee.svg', 'ewallet', 'midtrans', 0, 0, true, false, 3),
+  ('ovo', 'OVO', 'https://upload.wikimedia.org/wikipedia/commons/e/eb/Logo_ovo_purple.svg', 'ewallet', 'midtrans', 0, 0, true, false, 3),
   ('bca_va', 'BCA Virtual Account', 'https://4jgsaomzelkwriht.public.blob.vercel-storage.com/bca9-IbKNyHu93Cn6SG23ej52n4WGSr9Q8i.jpg', 'va', 'midtrans', 0, 0, true, false, 4),
   ('bni_va', 'BNI Virtual Account', 'https://4jgsaomzelkwriht.public.blob.vercel-storage.com/bni-YU2aAc67bEdD0QHeYCWqhRRmpAErd0.png', 'va', 'midtrans', 0, 0, true, false, 5),
   ('bri_va', 'BRI Virtual Account', 'https://4jgsaomzelkwriht.public.blob.vercel-storage.com/bri-PAGx45zIqEWTHhyJvBkbAXZouRYTfG.png', 'va', 'midtrans', 0, 0, true, false, 6),
@@ -17,7 +17,7 @@ FROM payment_methods m
 JOIN (VALUES
   ('qris', 'Bayar dengan QRIS', '<ol><li>Buka aplikasi pembayaran (GoPay, DANA, OVO, m-banking, atau e-wallet lain).</li><li>Pilih menu <strong>Pindai</strong> atau <strong>Bayar</strong>.</li><li>Pindai kode QR yang tampil di halaman ini.</li><li>Pastikan nominal sama dengan total pesanan, lalu masukkan PIN.</li></ol>', 1),
   ('gopay', 'Bayar dengan GoPay', '<ol><li>Buka aplikasi Gojek atau GoPay.</li><li>Ketuk tautan bayar di halaman ini, atau pindai kode QR.</li><li>Periksa nama toko dan nominal.</li><li>Konfirmasi dengan PIN GoPay.</li></ol>', 1),
-  ('shopeepay', 'Bayar dengan ShopeePay', '<ol><li>Buka aplikasi Shopee.</li><li>Ketuk tautan bayar di halaman ini.</li><li>Periksa nominal pesanan.</li><li>Konfirmasi dengan PIN ShopeePay.</li></ol>', 1),
+  ('ovo', 'Bayar dengan OVO', '<ol><li>Ketuk tombol <strong>Buka Aplikasi Pembayaran</strong> di halaman ini atau cek notifikasi di aplikasi OVO Anda.</li><li>Pastikan nama toko dan nominal pesanan sudah sesuai.</li><li>Konfirmasi pembayaran dengan PIN OVO Anda.</li><li>Selesaikan pembayaran sebelum waktu habis (sekitar 55 detik), lalu kembali ke halaman ini.</li></ol>', 1),
   ('bca_va', 'm-BCA', '<ol><li>Buka BCA Mobile, pilih m-Transfer.</li><li>Pilih BCA Virtual Account.</li><li>Masukkan nomor VA yang tampil di halaman ini.</li><li>Periksa nama dan nominal, lalu masukkan PIN.</li></ol>', 1),
   ('bca_va', 'KlikBCA', '<ol><li>Masuk ke KlikBCA.</li><li>Pilih Transfer ke BCA Virtual Account.</li><li>Masukkan nomor VA yang tampil di halaman ini.</li><li>Konfirmasi dengan KeyBCA.</li></ol>', 2),
   ('bca_va', 'ATM BCA', '<ol><li>Masukkan kartu dan PIN.</li><li>Pilih Transfer ke BCA Virtual Account.</li><li>Masukkan nomor VA yang tampil di halaman ini.</li><li>Periksa detail, lalu pilih Ya.</li></ol>', 3),
