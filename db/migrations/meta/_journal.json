@@ -36,6 +36,13 @@
       "when": 1798400000000,
       "tag": "0004_notification_email_and_subject",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1798900000000,
+      "tag": "0005_meta_tracking",
+      "breakpoints": true
     }
   ]
 }

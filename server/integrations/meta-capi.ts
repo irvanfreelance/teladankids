@@ -1,0 +1,94 @@
+import "server-only";
+
+export interface MetaCapiEventPayload {
+  pixelId: string;
+  accessToken: string;
+  testEventCode?: string | null;
+  eventName: string;
+  eventId: string;
+  eventSourceUrl: string;
+  clientIpAddress?: string | null;
+  clientUserAgent?: string | null;
+  fbp?: string | null;
+  fbc?: string | null;
+  customData?: Record<string, unknown>;
+}
+
+export interface MetaCapiResult {
+  ok: boolean;
+  status: number;
+  eventsReceived?: number;
+  fbtraceId?: string;
+  error?: string;
+}
+
+const GRAPH_VERSION = "v21.0";
+
+export async function sendMetaCapiEvent(
+  payload: MetaCapiEventPayload,
+): Promise<MetaCapiResult> {
+  const userData: Record<string, string> = {};
+  if (payload.clientIpAddress) userData.client_ip_address = payload.clientIpAddress;
+  if (payload.clientUserAgent) userData.client_user_agent = payload.clientUserAgent;
+  if (payload.fbp) userData.fbp = payload.fbp;
+  if (payload.fbc) userData.fbc = payload.fbc;
+
+  const eventObj: Record<string, unknown> = {
+    event_name: payload.eventName,
+    event_time: Math.floor(Date.now() / 1000),
+    event_id: payload.eventId,
+    action_source: "website",
+    event_source_url: payload.eventSourceUrl,
+    user_data: userData,
+  };
+
+  if (payload.customData && Object.keys(payload.customData).length > 0) {
+    eventObj.custom_data = payload.customData;
+  }
+
+  const body: Record<string, unknown> = {
+    data: [eventObj],
+  };
+
+  if (payload.testEventCode && payload.testEventCode.trim()) {
+    body.test_event_code = payload.testEventCode.trim();
+  }
+
+  const url = `https://graph.facebook.com/${GRAPH_VERSION}/${encodeURIComponent(payload.pixelId)}/events?access_token=${encodeURIComponent(payload.accessToken)}`;
+
+  try {
+    const res = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(8000),
+    });
+
+    const json = (await res.json().catch(() => ({}))) as {
+      events_received?: number;
+      fbtrace_id?: string;
+      error?: { message?: string };
+    };
+
+    if (!res.ok) {
+      return {
+        ok: false,
+        status: res.status,
+        error: json.error?.message || `Meta Graph API HTTP ${res.status}`,
+      };
+    }
+
+    return {
+      ok: true,
+      status: res.status,
+      eventsReceived: json.events_received,
+      fbtraceId: json.fbtrace_id,
+    };
+  } catch (err) {
+    return {
+      ok: false,
+      status: 0,
+      error: err instanceof Error ? err.message : "Gagal menghubungi Meta Graph API",
+    };
+  }
+}

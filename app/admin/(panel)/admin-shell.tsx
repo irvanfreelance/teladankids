@@ -20,6 +20,7 @@ import {
   Users,
   BarChart3,
   Settings,
+  Activity,
   LogOut,
   Menu,
   X,
@@ -42,6 +43,7 @@ const LINKS: ReadonlyArray<readonly [string, string, LucideIcon]> = [
   ["/admin/refund", "Refund", RotateCcw],
   ["/admin/afiliasi", "Affiliate", Users],
   ["/admin/laporan", "Laporan", BarChart3],
+  ["/admin/meta-tracking", "Meta Pixel & CAPI", Activity],
   ["/admin/pengaturan", "Pengaturan", Settings],
 ];
 
