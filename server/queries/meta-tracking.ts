@@ -15,6 +15,8 @@ export interface MetaTrackingSettings {
   testEventCode: string | null;
   autoPageView: boolean;
   enableCapi: boolean;
+  trackCheckoutSubmit: boolean;
+  trackPaidOrder: boolean;
 }
 
 export interface MetaTrackingSettingsInput {
@@ -25,6 +27,8 @@ export interface MetaTrackingSettingsInput {
   testEventCode: string | null;
   autoPageView: boolean;
   enableCapi: boolean;
+  trackCheckoutSubmit: boolean;
+  trackPaidOrder: boolean;
 }
 
 export interface MetaTrackingRuleInput {
@@ -48,6 +52,8 @@ const mapSettings = (r: Row): MetaTrackingSettings => ({
   testEventCode: (r.test_event_code as string) ?? null,
   autoPageView: Boolean(r.auto_page_view),
   enableCapi: Boolean(r.enable_capi),
+  trackCheckoutSubmit: Boolean(r.track_checkout_submit ?? true),
+  trackPaidOrder: Boolean(r.track_paid_order ?? true),
 });
 
 const mapRule = (r: Row): MetaTrackingRulePublic => ({
@@ -72,11 +78,13 @@ const DEFAULT_SETTINGS: MetaTrackingSettings = {
   testEventCode: null,
   autoPageView: true,
   enableCapi: true,
+  trackCheckoutSubmit: true,
+  trackPaidOrder: true,
 };
 
 export async function getMetaTrackingSettings(exec: Db = db): Promise<MetaTrackingSettings> {
   const rows = await exec.query(
-    `SELECT id, enabled, pixel_id, capi_access_token, test_event_code, auto_page_view, enable_capi
+    `SELECT id, enabled, pixel_id, capi_access_token, test_event_code, auto_page_view, enable_capi, track_checkout_submit, track_paid_order
      FROM meta_tracking_settings
      WHERE id = 1
      LIMIT 1`,
@@ -90,23 +98,33 @@ export async function updateMetaTrackingSettings(
 ): Promise<void> {
   if (input.capiAccessToken === undefined) {
     await exec.query(
-      `INSERT INTO meta_tracking_settings (id, enabled, pixel_id, test_event_code, auto_page_view, enable_capi, updated_at)
-       VALUES (1, $1, $2, $3, $4, $5, NOW())
+      `INSERT INTO meta_tracking_settings (id, enabled, pixel_id, test_event_code, auto_page_view, enable_capi, track_checkout_submit, track_paid_order, updated_at)
+       VALUES (1, $1, $2, $3, $4, $5, $6, $7, NOW())
        ON CONFLICT (id) DO UPDATE SET
          enabled = EXCLUDED.enabled,
          pixel_id = EXCLUDED.pixel_id,
          test_event_code = EXCLUDED.test_event_code,
          auto_page_view = EXCLUDED.auto_page_view,
          enable_capi = EXCLUDED.enable_capi,
+         track_checkout_submit = EXCLUDED.track_checkout_submit,
+         track_paid_order = EXCLUDED.track_paid_order,
          updated_at = NOW()`,
-      [input.enabled, input.pixelId, input.testEventCode, input.autoPageView, input.enableCapi],
+      [
+        input.enabled,
+        input.pixelId,
+        input.testEventCode,
+        input.autoPageView,
+        input.enableCapi,
+        input.trackCheckoutSubmit,
+        input.trackPaidOrder,
+      ],
     );
     return;
   }
 
   await exec.query(
-    `INSERT INTO meta_tracking_settings (id, enabled, pixel_id, capi_access_token, test_event_code, auto_page_view, enable_capi, updated_at)
-     VALUES (1, $1, $2, $3, $4, $5, $6, NOW())
+    `INSERT INTO meta_tracking_settings (id, enabled, pixel_id, capi_access_token, test_event_code, auto_page_view, enable_capi, track_checkout_submit, track_paid_order, updated_at)
+     VALUES (1, $1, $2, $3, $4, $5, $6, $7, $8, NOW())
      ON CONFLICT (id) DO UPDATE SET
        enabled = EXCLUDED.enabled,
        pixel_id = EXCLUDED.pixel_id,
@@ -114,6 +132,8 @@ export async function updateMetaTrackingSettings(
        test_event_code = EXCLUDED.test_event_code,
        auto_page_view = EXCLUDED.auto_page_view,
        enable_capi = EXCLUDED.enable_capi,
+       track_checkout_submit = EXCLUDED.track_checkout_submit,
+       track_paid_order = EXCLUDED.track_paid_order,
        updated_at = NOW()`,
     [
       input.enabled,
@@ -122,6 +142,8 @@ export async function updateMetaTrackingSettings(
       input.testEventCode,
       input.autoPageView,
       input.enableCapi,
+      input.trackCheckoutSubmit,
+      input.trackPaidOrder,
     ],
   );
 }

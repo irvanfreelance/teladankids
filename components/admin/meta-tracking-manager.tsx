@@ -35,6 +35,8 @@ interface SettingsView {
   testEventCode: string;
   autoPageView: boolean;
   enableCapi: boolean;
+  trackCheckoutSubmit: boolean;
+  trackPaidOrder: boolean;
 }
 
 type TabKey = "config" | "rules" | "guide";
@@ -59,6 +61,8 @@ export function MetaTrackingManager({
   const [testEventCode, setTestEventCode] = useState(initialSettings.testEventCode);
   const [autoPageView, setAutoPageView] = useState(initialSettings.autoPageView);
   const [enableCapi, setEnableCapi] = useState(initialSettings.enableCapi);
+  const [trackCheckoutSubmit, setTrackCheckoutSubmit] = useState(initialSettings.trackCheckoutSubmit);
+  const [trackPaidOrder, setTrackPaidOrder] = useState(initialSettings.trackPaidOrder);
 
   // Rule form state
   const [editingId, setEditingId] = useState<number | null>(null);
@@ -121,6 +125,8 @@ export function MetaTrackingManager({
     fd.set("testEventCode", testEventCode);
     fd.set("autoPageView", String(autoPageView));
     fd.set("enableCapi", String(enableCapi));
+    fd.set("trackCheckoutSubmit", String(trackCheckoutSubmit));
+    fd.set("trackPaidOrder", String(trackPaidOrder));
 
     startTransition(async () => {
       const res = await saveMetaTrackingSettingsAction(fd);
@@ -406,6 +412,38 @@ export function MetaTrackingManager({
                 <span className="text-xs text-gray-600">
                   Kirim salinan event dari server dengan <code>event_id</code> yang sama agar
                   terdeduplikasi otomatis.
+                </span>
+              </span>
+            </label>
+
+            <label className="flex cursor-pointer items-start gap-2.5 text-sm">
+              <input
+                type="checkbox"
+                checked={trackCheckoutSubmit}
+                onChange={(e) => setTrackCheckoutSubmit(e.target.checked)}
+                className="mt-0.5 h-4 w-4 rounded border-gray-300"
+              />
+              <span>
+                <strong className="block text-gray-900">Trigger CAPI saat Checkout Submit</strong>
+                <span className="text-xs text-gray-600">
+                  Kirim <code>InitiateCheckout</code> dari server saat pesanan dibuat (nominal &amp;
+                  item asli).
+                </span>
+              </span>
+            </label>
+
+            <label className="flex cursor-pointer items-start gap-2.5 text-sm">
+              <input
+                type="checkbox"
+                checked={trackPaidOrder}
+                onChange={(e) => setTrackPaidOrder(e.target.checked)}
+                className="mt-0.5 h-4 w-4 rounded border-gray-300"
+              />
+              <span>
+                <strong className="block text-gray-900">Trigger CAPI saat Pembayaran PAID</strong>
+                <span className="text-xs text-gray-600">
+                  Kirim <code>Purchase</code> dari server saat webhook Midtrans/Orchestrator lunas
+                  (dengan hash email &amp; HP).
                 </span>
               </span>
             </label>

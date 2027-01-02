@@ -17,6 +17,7 @@ import { normalizePhone } from "@/lib/format";
 import { rp } from "@/lib/money";
 import { recordNotice } from "@/server/services/notify.service";
 import { invalidateStorefront } from "@/server/services/cache-invalidation.service";
+import { trackCheckoutCreated } from "@/server/services/ad-tracking.service";
 
 export interface CheckoutItem {
   variantId: number;
@@ -216,6 +217,14 @@ export async function placeOrder(input: CheckoutInput) {
     va_number: "-",
     resi: "",
     kurir: input.courier,
+  });
+  await trackCheckoutCreated({
+    orderNumber: order.orderNumber,
+    value: grand,
+    email: input.email,
+    phone: input.phone,
+    numItems: lines.reduce((s, l) => s + l.quantity, 0),
+    contentIds: lines.map((l) => String(l.productId)),
   });
   return { orderNumber: order.orderNumber, grandTotal: grand };
 }

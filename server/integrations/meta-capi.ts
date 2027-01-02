@@ -1,4 +1,6 @@
 import "server-only";
+import { createHash } from "node:crypto";
+import { normalizeEmailForHash, normalizePhoneForHash } from "@/lib/tiktok-tracking";
 
 export interface MetaCapiEventPayload {
   pixelId: string;
@@ -11,6 +13,8 @@ export interface MetaCapiEventPayload {
   clientUserAgent?: string | null;
   fbp?: string | null;
   fbc?: string | null;
+  email?: string | null;
+  phone?: string | null;
   customData?: Record<string, unknown>;
 }
 
@@ -24,14 +28,24 @@ export interface MetaCapiResult {
 
 const GRAPH_VERSION = "v21.0";
 
+function sha256(value: string): string {
+  return createHash("sha256").update(value).digest("hex");
+}
+
 export async function sendMetaCapiEvent(
   payload: MetaCapiEventPayload,
 ): Promise<MetaCapiResult> {
-  const userData: Record<string, string> = {};
+  const userData: Record<string, unknown> = {};
   if (payload.clientIpAddress) userData.client_ip_address = payload.clientIpAddress;
   if (payload.clientUserAgent) userData.client_user_agent = payload.clientUserAgent;
   if (payload.fbp) userData.fbp = payload.fbp;
   if (payload.fbc) userData.fbc = payload.fbc;
+
+  const email = normalizeEmailForHash(payload.email);
+  if (email) userData.em = [sha256(email)];
+
+  const phone = normalizePhoneForHash(payload.phone);
+  if (phone) userData.ph = [sha256(phone)];
 
   const eventObj: Record<string, unknown> = {
     event_name: payload.eventName,

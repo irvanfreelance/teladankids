@@ -30,6 +30,8 @@ export default async function MetaTrackingPage() {
           testEventCode: settings.testEventCode ?? "",
           autoPageView: settings.autoPageView,
           enableCapi: settings.enableCapi,
+          trackCheckoutSubmit: settings.trackCheckoutSubmit,
+          trackPaidOrder: settings.trackPaidOrder,
         }}
         initialRules={rules}
       />

@@ -21,6 +21,7 @@ import {
   BarChart3,
   Settings,
   Activity,
+  Music2,
   LogOut,
   Menu,
   X,
@@ -44,6 +45,7 @@ const LINKS: ReadonlyArray<readonly [string, string, LucideIcon]> = [
   ["/admin/afiliasi", "Affiliate", Users],
   ["/admin/laporan", "Laporan", BarChart3],
   ["/admin/meta-tracking", "Meta Pixel & CAPI", Activity],
+  ["/admin/tiktok-tracking", "TikTok Pixel & API", Music2],
   ["/admin/pengaturan", "Pengaturan", Settings],
 ];
 

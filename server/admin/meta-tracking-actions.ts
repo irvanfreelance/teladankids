@@ -47,6 +47,10 @@ export async function saveMetaTrackingSettingsAction(
     formData.get("autoPageView") === "on" || formData.get("autoPageView") === "true";
   const enableCapi =
     formData.get("enableCapi") === "on" || formData.get("enableCapi") === "true";
+  const trackCheckoutSubmit =
+    formData.get("trackCheckoutSubmit") === "on" || formData.get("trackCheckoutSubmit") === "true";
+  const trackPaidOrder =
+    formData.get("trackPaidOrder") === "on" || formData.get("trackPaidOrder") === "true";
 
   if (enabled && !pixelIdRaw) {
     return {
@@ -69,6 +73,8 @@ export async function saveMetaTrackingSettingsAction(
     testEventCode: testEventCodeRaw || null,
     autoPageView,
     enableCapi,
+    trackCheckoutSubmit,
+    trackPaidOrder,
   });
 
   revalidateMetaTracking();

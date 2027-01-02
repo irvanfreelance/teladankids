@@ -23,6 +23,7 @@ import { buildMidtransItemDetails, midtransItemsTotal } from "@/lib/midtrans-ite
 import { isMidtransUnpaidFailure, isOrchestratorUnpaidFailure } from "@/lib/storefront-cache";
 import { invalidateStorefront } from "@/server/services/cache-invalidation.service";
 import { cancelUnpaidFromPayment } from "@/server/services/order.service";
+import { trackOrderPaid } from "@/server/services/ad-tracking.service";
 
 export async function startPayment(orderNumber: string, paymentCode: string, owner: { customerId: number | null }) {
   const order = await getOrderByNumber(orderNumber);
@@ -176,6 +177,12 @@ async function fulfillPaidPayment(
     va_number: payment.vaNumber ?? "",
     resi: paidOrder.waybill ?? "",
     kurir: paidOrder.courierCode,
+  });
+  await trackOrderPaid({
+    orderNumber: paidOrder.orderNumber,
+    value: payment.grossAmount,
+    email: paidOrder.guestEmail,
+    phone: paidOrder.shipPhone,
   });
   return true;
 }
