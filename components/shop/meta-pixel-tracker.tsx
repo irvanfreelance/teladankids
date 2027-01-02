@@ -20,14 +20,52 @@ declare global {
 function readCookie(name: string): string | undefined {
   if (typeof document === "undefined") return undefined;
   const prefix = `${name}=`;
-  const parts = document.cookie.split(";");
-  for (const part of parts) {
+  for (const part of document.cookie.split(";")) {
     const trimmed = part.trim();
     if (trimmed.startsWith(prefix)) {
       return decodeURIComponent(trimmed.slice(prefix.length));
     }
   }
   return undefined;
+}
+
+/**
+ * Guard anti-duplikasi di sisi browser memakai sessionStorage:
+ * - Event konversi (Purchase / InitiateCheckout / halaman /bayar/*) dicegah ulang selama 30 menit
+ * - Event halaman biasa dicegah ulang dalam 5 detik (mencegah React StrictMode / double mount / refresh cepat)
+ */
+function shouldSkipDuplicate(key: string, ttlMs: number): boolean {
+  if (typeof window === "undefined") return false;
+  try {
+    const storageKey = `tk_meta_dedup:${key}`;
+    const prev = window.sessionStorage.getItem(storageKey);
+    const now = Date.now();
+    if (prev && now - Number(prev) < ttlMs) {
+      return true;
+    }
+    window.sessionStorage.setItem(storageKey, String(now));
+    return false;
+  } catch {
+    return false;
+  }
+}
+
+function callFbqWhenReady(fn: (fbq: (...args: unknown[]) => void) => void) {
+  if (typeof window === "undefined") return;
+  if (typeof window.fbq === "function") {
+    fn(window.fbq);
+    return;
+  }
+  let attempts = 0;
+  const timer = window.setInterval(() => {
+    attempts += 1;
+    if (typeof window.fbq === "function") {
+      window.clearInterval(timer);
+      fn(window.fbq);
+    } else if (attempts >= 50) {
+      window.clearInterval(timer);
+    }
+  }, 100);
 }
 
 function sendCapiBeacon(payload: {
@@ -44,8 +82,7 @@ function sendCapiBeacon(payload: {
 
   if (typeof navigator !== "undefined" && typeof navigator.sendBeacon === "function") {
     const blob = new Blob([body], { type: "application/json" });
-    navigator.sendBeacon("/api/tracking/meta", blob);
-    return;
+    if (navigator.sendBeacon("/api/tracking/meta", blob)) return;
   }
 
   void fetch("/api/tracking/meta", {
@@ -68,13 +105,15 @@ function dispatchMetaEvent(
 ) {
   const customData = options.customData ?? {};
 
-  if (options.sendPixel && typeof window !== "undefined" && typeof window.fbq === "function") {
-    window.fbq(
-      options.isCustomEvent ? "trackCustom" : "track",
-      eventName,
-      customData,
-      { eventID: options.eventId },
-    );
+  if (options.sendPixel) {
+    callFbqWhenReady((fbq) => {
+      fbq(
+        options.isCustomEvent ? "trackCustom" : "track",
+        eventName,
+        customData,
+        { eventID: options.eventId },
+      );
+    });
   }
 
   if (options.sendCapi && typeof window !== "undefined") {
@@ -89,24 +128,17 @@ function dispatchMetaEvent(
 
 export function MetaPixelTracker({ config }: { config: PublicMetaTrackingConfig }) {
   const pathname = usePathname();
-  const initializedPixelRef = useRef<string | null>(null);
   const lastTrackedPathRef = useRef<string | null>(null);
 
   const active = Boolean(config.enabled && config.pixelId);
 
   useEffect(() => {
     if (!active || !config.pixelId) return;
-
-    if (typeof window.fbq === "function" && initializedPixelRef.current !== config.pixelId) {
-      window.fbq("init", config.pixelId);
-      initializedPixelRef.current = config.pixelId;
-    }
-
     if (lastTrackedPathRef.current === pathname) return;
     lastTrackedPathRef.current = pathname;
 
-    // 1. Auto PageView
-    if (config.autoPageView) {
+    // 1. Auto PageView (dedup 5 detik)
+    if (config.autoPageView && !shouldSkipDuplicate(`pv:${pathname}`, 5000)) {
       dispatchMetaEvent("PageView", {
         eventId: buildMetaEventId("PageView"),
         sendPixel: true,
@@ -118,6 +150,13 @@ export function MetaPixelTracker({ config }: { config: PublicMetaTrackingConfig 
     for (const rule of config.rules) {
       if (!rule.enabled) continue;
       if (!matchMetaPath(pathname, rule.pathPattern, rule.matchType)) continue;
+
+      const isConversion =
+        rule.eventName === "Purchase" ||
+        rule.eventName === "InitiateCheckout" ||
+        pathname.startsWith("/bayar/");
+      const ttl = isConversion ? 30 * 60 * 1000 : 5000;
+      if (shouldSkipDuplicate(`r${rule.id}:${pathname}`, ttl)) continue;
 
       const customData = parseCustomDataJson(rule.customDataJson);
       dispatchMetaEvent(rule.eventName, {

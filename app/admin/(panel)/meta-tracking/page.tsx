@@ -2,12 +2,15 @@ import {
   getMetaTrackingSettings,
   listMetaTrackingRules,
 } from "@/server/queries/meta-tracking";
+import { listAdTrackingEvents } from "@/server/queries/ad-tracking-events";
 import { MetaTrackingManager } from "@/components/admin/meta-tracking-manager";
+import { AdEventLogsPanel } from "@/components/admin/ad-event-logs-panel";
 
 export default async function MetaTrackingPage() {
-  const [settings, rules] = await Promise.all([
+  const [settings, rules, events] = await Promise.all([
     getMetaTrackingSettings(),
     listMetaTrackingRules(),
+    listAdTrackingEvents("meta", 20),
   ]);
 
   return (
@@ -35,6 +38,8 @@ export default async function MetaTrackingPage() {
         }}
         initialRules={rules}
       />
+
+      <AdEventLogsPanel title="Log Pengiriman Konversi Meta CAPI (Terbaru)" events={events} />
     </div>
   );
 }

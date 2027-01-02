@@ -69,40 +69,55 @@ export async function sendMetaCapiEvent(
   }
 
   const url = `https://graph.facebook.com/${GRAPH_VERSION}/${encodeURIComponent(payload.pixelId)}/events?access_token=${encodeURIComponent(payload.accessToken)}`;
+  const delays = [0, 400, 1200];
+  let lastResult: MetaCapiResult = { ok: false, status: 0, error: "Gagal menghubungi Meta Graph API" };
 
-  try {
-    const res = await fetch(url, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
-      signal: AbortSignal.timeout(8000),
-    });
+  for (let i = 0; i < delays.length; i++) {
+    if (delays[i] > 0) {
+      await new Promise((resolve) => setTimeout(resolve, delays[i]));
+    }
+    try {
+      const res = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+        signal: AbortSignal.timeout(8000),
+      });
 
-    const json = (await res.json().catch(() => ({}))) as {
-      events_received?: number;
-      fbtrace_id?: string;
-      error?: { message?: string };
-    };
+      const json = (await res.json().catch(() => ({}))) as {
+        events_received?: number;
+        fbtrace_id?: string;
+        error?: { message?: string };
+      };
 
-    if (!res.ok) {
-      return {
+      if (res.ok) {
+        return {
+          ok: true,
+          status: res.status,
+          eventsReceived: json.events_received,
+          fbtraceId: json.fbtrace_id,
+        };
+      }
+
+      lastResult = {
         ok: false,
         status: res.status,
+        fbtraceId: json.fbtrace_id,
         error: json.error?.message || `Meta Graph API HTTP ${res.status}`,
       };
-    }
 
-    return {
-      ok: true,
-      status: res.status,
-      eventsReceived: json.events_received,
-      fbtraceId: json.fbtrace_id,
-    };
-  } catch (err) {
-    return {
-      ok: false,
-      status: 0,
-      error: err instanceof Error ? err.message : "Gagal menghubungi Meta Graph API",
-    };
+      // Hanya retry untuk error sementara (429 / 5xx)
+      if (res.status !== 429 && res.status < 500) {
+        return lastResult;
+      }
+    } catch (err) {
+      lastResult = {
+        ok: false,
+        status: 0,
+        error: err instanceof Error ? err.message : "Gagal menghubungi Meta Graph API",
+      };
+    }
   }
+
+  return lastResult;
 }

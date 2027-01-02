@@ -2,12 +2,15 @@ import {
   getTikTokTrackingSettings,
   listTikTokTrackingRules,
 } from "@/server/queries/tiktok-tracking";
+import { listAdTrackingEvents } from "@/server/queries/ad-tracking-events";
 import { TikTokTrackingManager } from "@/components/admin/tiktok-tracking-manager";
+import { AdEventLogsPanel } from "@/components/admin/ad-event-logs-panel";
 
 export default async function TikTokTrackingPage() {
-  const [settings, rules] = await Promise.all([
+  const [settings, rules, events] = await Promise.all([
     getTikTokTrackingSettings(),
     listTikTokTrackingRules(),
+    listAdTrackingEvents("tiktok", 20),
   ]);
 
   return (
@@ -35,6 +38,8 @@ export default async function TikTokTrackingPage() {
         }}
         initialRules={rules}
       />
+
+      <AdEventLogsPanel title="Log Pengiriman Konversi TikTok Events API (Terbaru)" events={events} />
     </div>
   );
 }

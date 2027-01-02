@@ -50,6 +50,13 @@
       "when": 1798910000000,
       "tag": "0006_tiktok_tracking",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1798920000000,
+      "tag": "0007_ad_tracking_events",
+      "breakpoints": true
     }
   ]
 }

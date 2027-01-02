@@ -70,42 +70,61 @@ export async function sendTikTokEventsApiEvent(
     body.test_event_code = payload.testEventCode.trim();
   }
 
-  try {
-    const res = await fetch(TIKTOK_ENDPOINT, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "Access-Token": payload.accessToken,
-      },
-      body: JSON.stringify(body),
-      signal: AbortSignal.timeout(8000),
-    });
+  const delays = [0, 400, 1200];
+  let lastResult: TikTokEventsApiResult = {
+    ok: false,
+    status: 0,
+    error: "Gagal menghubungi TikTok Events API",
+  };
 
-    const json = (await res.json().catch(() => ({}))) as {
-      code?: number;
-      message?: string;
-      request_id?: string;
-    };
+  for (let i = 0; i < delays.length; i++) {
+    if (delays[i] > 0) {
+      await new Promise((resolve) => setTimeout(resolve, delays[i]));
+    }
+    try {
+      const res = await fetch(TIKTOK_ENDPOINT, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Access-Token": payload.accessToken,
+        },
+        body: JSON.stringify(body),
+        signal: AbortSignal.timeout(8000),
+      });
 
-    if (!res.ok || (typeof json.code === "number" && json.code !== 0)) {
-      return {
+      const json = (await res.json().catch(() => ({}))) as {
+        code?: number;
+        message?: string;
+        request_id?: string;
+      };
+
+      if (res.ok && (typeof json.code !== "number" || json.code === 0)) {
+        return {
+          ok: true,
+          status: res.status,
+          requestId: json.request_id,
+        };
+      }
+
+      lastResult = {
         ok: false,
         status: res.status,
         requestId: json.request_id,
         error: json.message || `TikTok Events API HTTP ${res.status}`,
       };
-    }
 
-    return {
-      ok: true,
-      status: res.status,
-      requestId: json.request_id,
-    };
-  } catch (err) {
-    return {
-      ok: false,
-      status: 0,
-      error: err instanceof Error ? err.message : "Gagal menghubungi TikTok Events API",
-    };
+      // Hanya retry untuk error sementara (429 / 5xx)
+      if (res.status !== 429 && res.status < 500) {
+        return lastResult;
+      }
+    } catch (err) {
+      lastResult = {
+        ok: false,
+        status: 0,
+        error: err instanceof Error ? err.message : "Gagal menghubungi TikTok Events API",
+      };
+    }
   }
+
+  return lastResult;
 }

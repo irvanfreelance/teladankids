@@ -12,6 +12,7 @@ import {
   updateMetaTrackingSettings,
 } from "@/server/queries/meta-tracking";
 import { sendMetaCapiEvent } from "@/server/integrations/meta-capi";
+import { retryFailedAdEvent } from "@/server/services/ad-tracking.service";
 import {
   buildMetaEventId,
   validateCustomDataJson,
@@ -215,4 +216,12 @@ export async function deleteMetaTrackingRuleAction(id: number): Promise<ActionRe
   await deleteMetaTrackingRule(id);
   revalidateMetaTracking();
   return { ok: true, message: "Aturan event dihapus." };
+}
+
+export async function retryAdEventAction(id: number): Promise<ActionResult> {
+  await ensureAdmin();
+  const res = await retryFailedAdEvent(id);
+  revalidatePath("/admin/meta-tracking");
+  revalidatePath("/admin/tiktok-tracking");
+  return res;
 }

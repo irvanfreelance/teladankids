@@ -38,6 +38,40 @@ function readTtclid(): string | undefined {
   return fromQuery || readCookie("ttclid");
 }
 
+function shouldSkipDuplicate(key: string, ttlMs: number): boolean {
+  if (typeof window === "undefined") return false;
+  try {
+    const storageKey = `tk_tt_dedup:${key}`;
+    const prev = window.sessionStorage.getItem(storageKey);
+    const now = Date.now();
+    if (prev && now - Number(prev) < ttlMs) {
+      return true;
+    }
+    window.sessionStorage.setItem(storageKey, String(now));
+    return false;
+  } catch {
+    return false;
+  }
+}
+
+function callTtqWhenReady(fn: (ttq: TikTokQueue) => void) {
+  if (typeof window === "undefined") return;
+  if (typeof window.ttq?.track === "function") {
+    fn(window.ttq);
+    return;
+  }
+  let attempts = 0;
+  const timer = window.setInterval(() => {
+    attempts += 1;
+    if (typeof window.ttq?.track === "function") {
+      window.clearInterval(timer);
+      fn(window.ttq);
+    } else if (attempts >= 50) {
+      window.clearInterval(timer);
+    }
+  }, 100);
+}
+
 function sendTikTokBeacon(payload: {
   eventName: string;
   eventId: string;
@@ -52,8 +86,7 @@ function sendTikTokBeacon(payload: {
 
   if (typeof navigator !== "undefined" && typeof navigator.sendBeacon === "function") {
     const blob = new Blob([body], { type: "application/json" });
-    navigator.sendBeacon("/api/tracking/tiktok", blob);
-    return;
+    if (navigator.sendBeacon("/api/tracking/tiktok", blob)) return;
   }
 
   void fetch("/api/tracking/tiktok", {
@@ -75,19 +108,28 @@ export function TikTokPixelTracker({ config }: { config: PublicTikTokTrackingCon
     if (lastTrackedPathRef.current === pathname) return;
     lastTrackedPathRef.current = pathname;
 
-    if (config.autoPageView && typeof window.ttq?.page === "function") {
-      window.ttq.page();
+    if (config.autoPageView && !shouldSkipDuplicate(`pv:${pathname}`, 5000)) {
+      callTtqWhenReady((ttq) => ttq.page());
     }
 
     for (const rule of config.rules) {
       if (!rule.enabled) continue;
       if (!matchMetaPath(pathname, rule.pathPattern, rule.matchType)) continue;
 
+      const isConversion =
+        rule.eventName === "CompletePayment" ||
+        rule.eventName === "PlaceAnOrder" ||
+        pathname.startsWith("/bayar/");
+      const ttl = isConversion ? 30 * 60 * 1000 : 5000;
+      if (shouldSkipDuplicate(`r${rule.id}:${pathname}`, ttl)) continue;
+
       const eventId = buildTikTokEventId(rule.eventName, rule.id);
       const properties = parseCustomDataJson(rule.customDataJson);
 
-      if (rule.sendPixel && typeof window.ttq?.track === "function") {
-        window.ttq.track(rule.eventName, properties, { event_id: eventId });
+      if (rule.sendPixel) {
+        callTtqWhenReady((ttq) => {
+          ttq.track(rule.eventName, properties, { event_id: eventId });
+        });
       }
 
       if (rule.sendEventsApi && config.enableEventsApi) {
